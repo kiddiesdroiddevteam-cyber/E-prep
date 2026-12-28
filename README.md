@@ -35,13 +35,16 @@ The selected student category is saved in Supabase Auth user metadata as `catego
 
 ## Trials and paid access
 
-At signup, students can choose a three-day free trial or go directly to paid plans after email confirmation. The trial runs for exactly 72 hours from the account's original signup time; accounts that choose direct paid signup do not receive trial access. AI and PDF quizzes are available during the trial or while any exam plan is active. Past questions require an active plan for the selected exam.
+At signup, students can choose a three-day free trial or go directly to paid plans after email confirmation. The trial runs for exactly 72 hours from the account's original signup time; accounts that choose direct paid signup do not receive trial access. Past questions for every exam, AI-generated quizzes, and PDF quizzes are available during the trial. AI Tutor and paid access after the trial require an active exam plan.
 
-Students buy access separately for each supported exam. One plan unlocks past questions for its exam body only. Prices are:
+Students can buy access for one exam at a time or choose the JAMB + WAEC bundle, which unlocks both exam bodies. Prices are:
 
 | Exam | Monthly | Yearly |
 | --- | ---: | ---: |
 | Common Entrance, Junior WAEC, WAEC, NECO, or JAMB | ₦500 | ₦5,000 |
+| JAMB + WAEC bundle | ₦700 | ₦7,000 |
+
+Yearly access saves ₦1,000 on an individual plan and ₦1,400 on the bundle compared with twelve monthly payments. The bundle also costs 30% less than buying both exam plans separately. Payments renew manually.
 
 Administrators can grant an existing account one month or one year of access to a selected exam from `/uzorisadmin`. The grant starts when no access is active, or extends the current expiry for that exam. The API verifies the signed-in user's `admin` role; apply [`supabase/migrations/202612110003_admin_exam_access.sql`](supabase/migrations/202612110003_admin_exam_access.sql) before using this feature.
 
@@ -56,7 +59,7 @@ Paystack offers hosted checkout. One verified payment grants one month or one ye
 
 Before testing real payments:
 
-1. Apply [`supabase/migrations/202611270001_billing.sql`](supabase/migrations/202611270001_billing.sql), the existing trial and payment migrations, and then [`supabase/migrations/202612110001_exam_specific_access.sql`](supabase/migrations/202612110001_exam_specific_access.sql), [`supabase/migrations/202612110002_edge_exam_billing.sql`](supabase/migrations/202612110002_edge_exam_billing.sql), [`supabase/migrations/202612110003_admin_exam_access.sql`](supabase/migrations/202612110003_admin_exam_access.sql), [`supabase/migrations/202612140001_app_managed_sessions.sql`](supabase/migrations/202612140001_app_managed_sessions.sql), [`supabase/migrations/202612140002_payment_action_limits.sql`](supabase/migrations/202612140002_payment_action_limits.sql), and [`supabase/migrations/202612150001_waec_jamb_bundle.sql`](supabase/migrations/202612150001_waec_jamb_bundle.sql). These migrations support exam-specific billing, admin-granted access, one active app session, per-account checkout and verification limits, and bundle pricing and activation.
+1. Apply [`supabase/migrations/202611270001_billing.sql`](supabase/migrations/202611270001_billing.sql), the existing trial and payment migrations, and then [`supabase/migrations/202612110001_exam_specific_access.sql`](supabase/migrations/202612110001_exam_specific_access.sql), [`supabase/migrations/202612110002_edge_exam_billing.sql`](supabase/migrations/202612110002_edge_exam_billing.sql), [`supabase/migrations/202612110003_admin_exam_access.sql`](supabase/migrations/202612110003_admin_exam_access.sql), [`supabase/migrations/202612140001_app_managed_sessions.sql`](supabase/migrations/202612140001_app_managed_sessions.sql), [`supabase/migrations/202612140002_payment_action_limits.sql`](supabase/migrations/202612140002_payment_action_limits.sql), [`supabase/migrations/202612150001_waec_jamb_bundle.sql`](supabase/migrations/202612150001_waec_jamb_bundle.sql), and [`supabase/migrations/202612280001_waec_jamb_bundle_amounts.sql`](supabase/migrations/202612280001_waec_jamb_bundle_amounts.sql). These migrations support exam-specific billing, admin-granted access, one active app session, per-account checkout and verification limits, and bundle pricing and activation.
 2. Set `PAYMENTS_ENABLED=true`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, and `APP_URL` as Supabase Edge Function secrets, for example with `supabase secrets set PAYMENTS_ENABLED=true PAYSTACK_SECRET_KEY=sk_test_... PAYSTACK_WEBHOOK_SECRET=whsec_... APP_URL=https://iwanpass.com`. Set `PAYMENTS_ENABLED=false` in Supabase and the server API environment to pause checkout across both payment routes. Use Paystack test keys first; keep secrets out of Vercel frontend variables and `.env.local`.
 3. Confirm the frontend Supabase URL matches the intended project. Deploy `verify-paystack-payment` and `paystack-webhook` before `create-paystack-checkout`, from the same revision including `_shared/billing.ts`. Configure Paystack's webhook URL as `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`.
 4. In Paystack test mode, check both monthly and yearly bundle payments through entitlement activation, alongside separate exam plans. Verify only the purchased exam unlocks, renewals extend that exam's expiry, and the same payment cannot grant access twice. Test cancelled and pending payments before switching to live keys.

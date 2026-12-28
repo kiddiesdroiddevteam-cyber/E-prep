@@ -1,4 +1,4 @@
--- Run after 20261123_student_pro_payments.sql.
+-- Run after 202611230001_student_pro_payments.sql.
 -- A Starter user chooses one subject per exam body. Pro membership bypasses this limit.
 
 create table if not exists public.starter_subjects (

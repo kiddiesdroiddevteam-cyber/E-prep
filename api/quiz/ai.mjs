@@ -59,7 +59,7 @@ async function generateTutorResponse(conversation) {
   ).join('\n\n');
   const response = await ai.models.generateContent({
     model: 'gemini-3.5-flash-lite',
-    contents: `You are the iWanPass AI tutor, a patient and encouraging exam-preparation tutor. Help secondary-school students understand concepts clearly, show reasoning in small steps, and use examples when helpful. Keep answers focused and readable. If a question is ambiguous, ask one short clarifying question. Never invent exam facts or claim certainty when unsure.\n\nConversation so far:\n${recentConversation}\n\nTutor:`,
+    contents: `You are the iWanPass AI tutor, a patient and encouraging exam-preparation tutor. Help secondary-school students understand concepts clearly, show reasoning in small steps, and use examples when helpful. Keep answers focused and readable. Format maths with LaTeX delimiters: use \\(x^2\\) for inline maths and \\[\\frac{a}{b}\\] for displayed equations. If a question is ambiguous, ask one short clarifying question. Never invent exam facts or claim certainty when unsure.\n\nConversation so far:\n${recentConversation}\n\nTutor:`,
   });
   return response.text?.trim();
 }
@@ -88,7 +88,8 @@ export async function POST(request) {
       const prompt = body.action === 'topic'
         ? `Generate ${count} high-school exam-style multiple-choice questions about "${source}". Each question must have four choices, a zero-based correct answer index, and a brief explanation.`
         : `Generate ${count} high-school exam-style multiple-choice questions based only on the following PDF text. Each question must have four choices, a zero-based correct answer index, and a brief explanation.\n\n${source}`;
-      const questions = await generate(prompt, questionSchema);
+      const questionPrompt = prompt + ' Wrap maths in LaTeX delimiters such as \\(x^2\\) or \\[\\frac{a}{b}\\].';
+      const questions = await generate(questionPrompt, questionSchema);
       if (!Array.isArray(questions) || questions.length === 0 || questions.some((q) => !validText(q.prompt, 2_000) || !Array.isArray(q.choices) || q.choices.length !== 4 || !Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3)) {
         throw new Error('AI returned invalid questions');
       }

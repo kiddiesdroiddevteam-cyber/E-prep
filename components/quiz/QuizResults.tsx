@@ -4,6 +4,7 @@ import { getRecommendations, analyzeQuizResults } from '../../services/geminiSer
 import { BookOpenIcon, VideoCameraIcon, ChartBarIcon, SparklesIcon } from './../icons/icons';
 import Spinner from './Spinner';
 import QuestionImage from './QuestionImage';
+import MathText from '../MathText';
 
 interface QuizResultsProps {
   quiz: Quiz;
@@ -149,16 +150,16 @@ const QuizResults: React.FC<QuizResultsProps> = ({ quiz, result, onRestart, onNe
               <details key={question.id} className="group rounded-2xl border border-[#E2EAF5] bg-white transition-colors open:bg-[#F2F8F4]">
                 <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
                   <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold ${isCorrect ? 'bg-[#E7F4EC] text-[#267348]' : 'bg-[#FFF0EE] text-[#B64235]'}`}>{isCorrect ? '✓' : '!'}</span>
-                  <span className="min-w-0 flex-1 whitespace-pre-line text-[16px] font-semibold leading-6 text-[#172947]">{index + 1}. {question.prompt}</span>
+                  <span className="min-w-0 flex-1 whitespace-pre-line text-[16px] font-semibold leading-6 text-[#172947]">{index + 1}. <MathText>{question.prompt}</MathText></span>
                   <span className="ml-2 text-[13px] font-semibold text-[#60718B]">{isCorrect ? 'Correct' : 'Review'}</span>
                   <span aria-hidden="true" className="text-[#96929A] transition-transform group-open:rotate-180">⌄</span>
                 </summary>
                 <div className="border-t border-[#E2EAF5] px-4 py-4 sm:pl-[60px]">
                   <QuestionImage src={question.imageUrl ?? question.image} alt="Question illustration" compact />
                   <div className="space-y-2 text-[15px] leading-6">
-                    <p className={isCorrect ? 'text-[#267348]' : 'text-[#B64235]'}>Your answer: <strong>{selectedChoice || 'Not answered'}</strong></p>
-                    {!isCorrect && <p className="text-[#267348]">Correct answer: <strong>{correctChoice}</strong></p>}
-                    {question.explanation && <p className="whitespace-pre-line border-t border-[#E2EAF5] pt-3 text-[#60718B]">{question.explanation}</p>}
+                    <p className={isCorrect ? 'text-[#267348]' : 'text-[#B64235]'}>Your answer: <strong>{selectedChoice ? <MathText>{selectedChoice}</MathText> : 'Not answered'}</strong></p>
+                    {!isCorrect && <p className="text-[#267348]">Correct answer: <strong><MathText>{correctChoice}</MathText></strong></p>}
+                    {question.explanation && <p className="whitespace-pre-line border-t border-[#E2EAF5] pt-3 text-[#60718B]"><MathText>{question.explanation}</MathText></p>}
                   </div>
                 </div>
               </details>

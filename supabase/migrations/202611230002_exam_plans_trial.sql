@@ -1,4 +1,4 @@
--- Run after 20261123_student_pro_payments.sql.
+-- Run after 202611230001_student_pro_payments.sql.
 -- The three-day trial is computed from auth.users.created_at in the API.
 -- Existing paid memberships keep their original expiry and all-exam access.
 

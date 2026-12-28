@@ -6,6 +6,7 @@ import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import { generateTutorResponse, type TutorTurn } from '@/services/geminiService';
 import { useAuth } from '@/contexts/AuthContext';
 import { getBillingAccess, type BillingAccess } from '@/services/billingService';
+import MathText from '@/components/MathText';
 
 type TutorMessage = TutorTurn & {
   id: string;
@@ -29,6 +30,18 @@ const AITutorPage = () => {
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const originalTitle = document.title;
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const originalDescription = description?.content;
+    document.title = 'AI Tutor for WAEC and JAMB Exam Prep | iWanPass';
+    if (description) description.content = 'Get clear, step-by-step help with WAEC, JAMB, NECO and Common Entrance topics from the iWanPass AI tutor. Practise maths, science and more.';
+    return () => {
+      document.title = originalTitle;
+      if (description && originalDescription !== undefined) description.content = originalDescription;
+    };
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -159,7 +172,7 @@ const AITutorPage = () => {
               <p className="mt-2 text-[16px] leading-6 text-slate-600">AI Tutor access is included with any active paid exam plan.</p>
               {billingAccess?.trialActive && (
                 <p className="mt-4 rounded-xl border border-[#D9E5F2] bg-[#F4F8FD] p-4 text-[15px] leading-6 text-slate-700">
-                  Your three-day trial includes AI-generated and PDF quizzes. Choose a paid exam plan to unlock the AI Tutor and exam-specific past questions.
+                  Your three-day trial includes past questions for every exam, AI-generated quizzes, and PDF quizzes. Choose a paid exam plan to unlock the AI Tutor.
                 </p>
               )}
               <Link to="/subscription" className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#2E69BF] px-5 text-[15px] font-bold text-white transition hover:bg-[#1E4E90] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7CCE8]">
@@ -227,7 +240,7 @@ const AITutorPage = () => {
                         {message.pending ? (
                           <p className="ai-tutor-message-content is-pending">Thinking through this…</p>
                         ) : (
-                          <p className="ai-tutor-message-content">{message.content}</p>
+                          <p className="ai-tutor-message-content"><MathText>{message.content}</MathText></p>
                         )}
                       </div>
                     </div>

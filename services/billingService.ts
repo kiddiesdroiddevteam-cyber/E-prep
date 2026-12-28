@@ -105,7 +105,7 @@ export function normalizeExamType(value: string): PaidExamType | null {
 
 export function normalizePlanType(value: string): PlanType | null {
   const normalized = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  if (['jamb-waec', 'waec-jamb'].includes(normalized)) return BUNDLE_PLAN.id;
+  if (['jamb-waec', 'waec-jamb', 'jamb-and-waec', 'waec-and-jamb'].includes(normalized)) return BUNDLE_PLAN.id;
   return normalizeExamType(value);
 }
 
