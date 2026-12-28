@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Analysis, Quiz, QuizResult, Recommendation } from '../../types';
-import { getRecommendations, analyzeQuizResults } from '../../services/geminiService';
-import { BookOpenIcon, VideoCameraIcon, ChartBarIcon, SparklesIcon } from './../icons/icons';
-import Spinner from './Spinner';
+import React, { useMemo } from 'react';
+import { Quiz, QuizResult, Question, UserAnswer } from '../../types';
+import { ChartBarIcon, SparklesIcon } from './../icons/icons';
 import QuestionImage from './QuestionImage';
 import MathText from '../MathText';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface QuizResultsProps {
   quiz: Quiz;
@@ -24,57 +23,44 @@ const ResultCard = ({ title, icon, children }: React.PropsWithChildren<{ title: 
 );
 
 const QuizResults: React.FC<QuizResultsProps> = ({ quiz, result, onRestart, onNewQuiz }) => {
-  const [recommendations, setRecommendations] = useState<Recommendation | null>(null);
-  const [resultAnalysis, setResultAnalysis] = useState<Analysis | null>(null);
-  const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
+  const { user } = useAuth();
+  const questions = Array.isArray(quiz?.questions)
+    ? quiz.questions.filter((question): question is Question => Boolean(
+      question && typeof question.id === 'string' && typeof question.prompt === 'string'
+      && Array.isArray(question.choices) && question.choices.every(choice => typeof choice === 'string'),
+    ))
+    : [];
+  const answers = Array.isArray(result?.answers)
+    ? result.answers.filter((answer): answer is UserAnswer => Boolean(
+      answer && typeof answer.questionId === 'string' && typeof answer.isCorrect === 'boolean',
+    ))
+    : [];
+  const correctCount = answers.filter(answer => answer.isCorrect).length;
+  const totalCount = Array.isArray(quiz?.questions) ? quiz.questions.length : 0;
+  const hasAnswerDetails = totalCount > 0 && answers.length === totalCount;
+  const rawScore = typeof result?.score === 'number' && Number.isFinite(result.score) ? result.score : null;
+  const score = rawScore !== null
+    ? Math.min(100, Math.max(0, Math.round(rawScore)))
+    : hasAnswerDetails ? Math.round((correctCount / totalCount) * 100) : null;
+  const scoreForDisplay = score ?? 0;
+  const settings = quiz?.settings;
+  const subject = settings?.mode === 'Past Questions'
+    ? settings.selectedSubject || 'Past questions'
+    : settings?.mode === 'AI-Generated'
+      ? settings.topic?.name || settings.topicName || 'Practice session'
+      : settings?.mode === 'Upload' ? 'PDF practice' : 'Practice session';
 
-  useEffect(() => {
-    let isActive = true;
+  const preferredSubjects = user?.user_metadata?.preferred_subjects;
+  const suggestedSubject = useMemo(() => {
+    const validSubjects = Array.isArray(preferredSubjects)
+      ? [...new Set(preferredSubjects.filter((item): item is string => typeof item === 'string' && item.trim().length > 0))]
+      : [];
+    if (validSubjects.length === 0) return null;
+    const seed = String(quiz?.id ?? '').split('').reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 0);
+    return validSubjects[seed % validSubjects.length];
+  }, [preferredSubjects, quiz?.id]);
 
-    const fetchAnalysisAndRecommendations = async () => {
-      setIsLoadingAnalysis(true);
-      setError(null);
-      setResultAnalysis(null);
-      setRecommendations(null);
-
-      const incorrectAnswers = result.answers
-        .filter(answer => !answer.isCorrect)
-        .flatMap(answer => {
-          const question = quiz.questions.find(item => item.id === answer.questionId);
-          if (!question) return [];
-          return [{
-            question: question.prompt,
-            correctAnswer: question.choices[question.answer] || 'Answer unavailable',
-            studentAnswer: question.choices[answer.answer] || 'Unanswered',
-            explanation: question.explanation,
-          }];
-        });
-
-      try {
-        const analysis = await analyzeQuizResults(incorrectAnswers);
-        if (!isActive) return;
-        setResultAnalysis(analysis);
-
-        if (analysis.weakTopics.length > 0) {
-          const recs = await getRecommendations(analysis.weakTopics);
-          if (isActive) setRecommendations(recs);
-        }
-      } catch {
-        if (isActive) setError('We could not load study feedback right now. Try again in a moment.');
-      } finally {
-        if (isActive) setIsLoadingAnalysis(false);
-      }
-    };
-
-    void fetchAnalysisAndRecommendations();
-    return () => { isActive = false; };
-  }, [quiz.questions, result, retryKey]);
-
-  const correctCount = result.answers.filter(answer => answer.isCorrect).length;
-  const totalCount = quiz.questions.length;
-  const subject = quiz.settings.mode === 'Past Questions' ? quiz.settings.selectedSubject : 'Practice session';
+  const fallbackPracticeSubject = subject === 'Practice session' || subject === 'PDF practice' ? null : subject;
 
   return (
     <div className="quiz-results mx-auto w-full max-w-5xl space-y-4">
@@ -82,7 +68,7 @@ const QuizResults: React.FC<QuizResultsProps> = ({ quiz, result, onRestart, onNe
         <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-[1fr_auto] md:items-center md:p-8">
           <div>
             <h2 className="text-[25px] font-semibold leading-tight text-[#172947] sm:text-[30px]">Nice work finishing this set.</h2>
-            <p className="mt-2 text-[16px] text-[#60718B]">{subject} · {correctCount} of {totalCount} correct</p>
+            <p className="mt-2 text-[16px] text-[#60718B]">{subject} · {hasAnswerDetails ? `${correctCount} of ${totalCount} correct` : score === null ? 'Score unavailable' : `${score}% score`}</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button type="button" onClick={onRestart} className="min-h-11 rounded-xl border border-[#D9E4F1] px-4 text-[15px] font-semibold text-[#172947] transition hover:bg-[#F4F7FC]">Try this set again</button>
               <button type="button" onClick={onNewQuiz} className="min-h-11 rounded-xl bg-[#2E69BF] px-4 text-[15px] font-bold text-white transition hover:bg-[#1E4E90]">Choose another quiz</button>
@@ -90,11 +76,11 @@ const QuizResults: React.FC<QuizResultsProps> = ({ quiz, result, onRestart, onNe
           </div>
           <div className="quiz-results-score flex items-center gap-4 rounded-2xl bg-[#F4F7FC] p-4 sm:px-6 sm:py-5">
             <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
-              <svg className="absolute inset-0 -rotate-90" viewBox="0 0 100 100" role="img" aria-label={`${result.score} percent score`}>
+              <svg className="absolute inset-0 -rotate-90" viewBox="0 0 100 100" role="img" aria-label={score === null ? 'Score unavailable' : `${score} percent score`}>
                 <circle cx="50" cy="50" r="42" fill="none" stroke="#E4E1DB" strokeWidth="8" />
-                <circle cx="50" cy="50" r="42" fill="none" stroke="#278064" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${Math.min(100, Math.max(0, result.score)) * 2.64} 264`} />
+                <circle cx="50" cy="50" r="42" fill="none" stroke="#278064" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${scoreForDisplay * 2.64} 264`} />
               </svg>
-              <span className="text-[25px] font-bold tabular-nums text-[#172947]">{result.score}%</span>
+              <span className="text-[25px] font-bold tabular-nums text-[#172947]">{score === null ? '—' : `${score}%`}</span>
             </div>
             <div>
               <p className="text-[15px] font-semibold text-[#172947]">Your score</p>
@@ -106,33 +92,19 @@ const QuizResults: React.FC<QuizResultsProps> = ({ quiz, result, onRestart, onNe
 
       <div className="grid gap-4 md:grid-cols-2">
         <ResultCard title="How you did" icon={<ChartBarIcon className="h-5 w-5" />}>
-          {isLoadingAnalysis && <div className="flex min-h-32 items-center justify-center"><Spinner /></div>}
-          {!isLoadingAnalysis && resultAnalysis && <div className="space-y-4 text-[15px] leading-6 text-[#5E5A64]">
-            <p>{resultAnalysis.summary}</p>
-            {resultAnalysis.weakTopics.length > 0 && <div>
-              <h4 className="mb-2 font-semibold text-[#172947]">Topics to practise</h4>
-              <div className="flex flex-wrap gap-2">{resultAnalysis.weakTopics.map(topic => <span key={topic} className="rounded-lg bg-[#E8F4EE] px-3 py-1.5 text-[14px] font-medium text-[#235D47]">{topic}</span>)}</div>
-            </div>}
-          </div>}
-          {error && <p role="alert" className="text-[15px] leading-6 text-[#9E3B32]">{error}</p>}
-          {error && <button type="button" onClick={() => setRetryKey(value => value + 1)} className="mt-3 text-[14px] font-semibold text-[#2E69BF] hover:underline">Try again</button>}
+          <p className="text-[15px] leading-6 text-[#5E5A64]">
+            {hasAnswerDetails && totalCount > 0 && score !== null
+              ? `You answered ${correctCount} of ${totalCount} questions correctly, earning a score of ${score}%.`
+              : score === null ? 'Your score is unavailable for this quiz.' : `Your score on this quiz was ${score}%.`}
+          </p>
         </ResultCard>
 
         <ResultCard title="Ideas for your next study session" icon={<SparklesIcon className="h-5 w-5" />}>
-          {isLoadingAnalysis && <div className="flex min-h-32 items-center justify-center"><Spinner /></div>}
-          {!isLoadingAnalysis && recommendations && <div className="space-y-5 text-[15px]">
-            {recommendations.videos?.length > 0 && <div>
-              <h4 className="mb-2 flex items-center gap-2 font-semibold text-[#172947]"><VideoCameraIcon className="h-4 w-4 text-[#2E69BF]" />Videos to explore</h4>
-              <ul className="space-y-2">{recommendations.videos.map((video, index) => <li key={`${video.url}-${index}`}><a href={video.url} target="_blank" rel="noopener noreferrer" className="font-medium leading-5 text-[#2E69BF] hover:underline">{video.title}</a></li>)}</ul>
-            </div>}
-            {recommendations.books?.length > 0 && <div>
-              <h4 className="mb-2 flex items-center gap-2 font-semibold text-[#172947]"><BookOpenIcon className="h-4 w-4 text-[#2E69BF]" />Books to explore</h4>
-              <ul className="space-y-2 text-[#5E5A64]">{recommendations.books.map((book, index) => <li key={`${book.title}-${index}`}><strong className="text-[#172947]">{book.title}</strong> by {book.author}</li>)}</ul>
-            </div>}
-            {!recommendations.videos?.length && !recommendations.books?.length && <p className="text-[15px] leading-6 text-[#60718B]">No extra resources this time. Review your answers below and try another set when you’re ready.</p>}
-          </div>}
-          {!isLoadingAnalysis && !recommendations && resultAnalysis && resultAnalysis.weakTopics.length === 0 && <p className="text-[15px] leading-6 text-[#60718B]">You got every question right. Keep practising with another set when you’re ready.</p>}
-          {error && !recommendations && <p className="text-[15px] leading-6 text-[#60718B]">Study resources are unavailable at the moment.</p>}
+          <p className="text-[15px] leading-6 text-[#5E5A64]">
+            {suggestedSubject || fallbackPracticeSubject
+              ? `Practise ${suggestedSubject || fallbackPracticeSubject} in your next study session.`
+              : 'Add focus subjects to your study plan to get a practice recommendation here.'}
+          </p>
         </ResultCard>
       </div>
 
@@ -141,11 +113,12 @@ const QuizResults: React.FC<QuizResultsProps> = ({ quiz, result, onRestart, onNe
           <h3 className="text-[20px] font-semibold text-[#172947]">Review your questions</h3>
         </div>
         <div className="space-y-3">
-          {quiz.questions.map((question, index) => {
-            const userAnswer = result.answers.find(answer => answer.questionId === question.id);
+          {questions.length === 0 && <p className="text-[15px] leading-6 text-[#60718B]">Question review is unavailable for this quiz.</p>}
+          {questions.map((question, index) => {
+            const userAnswer = answers.find(answer => answer.questionId === question.id);
             const isCorrect = Boolean(userAnswer?.isCorrect);
-            const selectedChoice = userAnswer && userAnswer.answer >= 0 ? question.choices[userAnswer.answer] : null;
-            const correctChoice = question.choices[question.answer];
+            const selectedChoice = userAnswer && Number.isInteger(userAnswer.answer) && userAnswer.answer >= 0 ? question.choices[userAnswer.answer] : null;
+            const correctChoice = question.choices[question.answer] ?? 'Answer unavailable';
             return (
               <details key={question.id} className="group rounded-2xl border border-[#E2EAF5] bg-white transition-colors open:bg-[#F2F8F4]">
                 <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
@@ -159,7 +132,7 @@ const QuizResults: React.FC<QuizResultsProps> = ({ quiz, result, onRestart, onNe
                   <div className="space-y-2 text-[15px] leading-6">
                     <p className={isCorrect ? 'text-[#267348]' : 'text-[#B64235]'}>Your answer: <strong>{selectedChoice ? <MathText>{selectedChoice}</MathText> : 'Not answered'}</strong></p>
                     {!isCorrect && <p className="text-[#267348]">Correct answer: <strong><MathText>{correctChoice}</MathText></strong></p>}
-                    {question.explanation && <p className="whitespace-pre-line border-t border-[#E2EAF5] pt-3 text-[#60718B]"><MathText>{question.explanation}</MathText></p>}
+                    {typeof question.explanation === 'string' && question.explanation.length > 0 && <p className="whitespace-pre-line border-t border-[#E2EAF5] pt-3 text-[#60718B]"><MathText>{question.explanation}</MathText></p>}
                   </div>
                 </div>
               </details>
