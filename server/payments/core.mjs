@@ -14,6 +14,14 @@ export const PROVIDERS = Object.freeze(['opay', 'paystack', 'flutterwave']);
 
 export function isProvider(value) { return PROVIDERS.includes(value); }
 
+export function normalizePlanType(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim().toLowerCase();
+  const normalized = trimmed.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (['jamb-waec', 'waec-jamb', 'jamb-and-waec', 'waec-and-jamb'].includes(normalized)) return 'jamb_waec';
+  return [...EXAMS, ...BUNDLE_PLANS].some((plan) => plan.id === trimmed) ? trimmed : null;
+}
+
 export function normalizeExamId(value) {
   if (typeof value !== 'string') return null;
   const normalized = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -23,10 +31,11 @@ export function normalizeExamId(value) {
 }
 
 export function pricedPlan(examType, billingPeriod) {
-  const exam = [...EXAMS, ...BUNDLE_PLANS].find((item) => item.id === examType);
+  const planId = normalizePlanType(examType);
+  const exam = [...EXAMS, ...BUNDLE_PLANS].find((item) => item.id === planId);
   if (!exam || !['monthly', 'yearly'].includes(billingPeriod)) return null;
   const amountNaira = exam[billingPeriod];
-  return { id: exam.id, examType, examName: exam.name, billingPeriod, amountNaira, amountMinor: amountNaira * 100, currency: 'NGN' };
+  return { id: exam.id, examType: exam.id, examName: exam.name, billingPeriod, amountNaira, amountMinor: amountNaira * 100, currency: 'NGN' };
 }
 
 // Existing Student Pro orders keep the price the remote all-exam checkout used.

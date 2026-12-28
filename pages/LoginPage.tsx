@@ -48,11 +48,14 @@ const AuthPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [category, setCategory] = useState('');
   const [signupChoice, setSignupChoice] = useState<'trial' | 'paid'>(new URLSearchParams(window.location.search).get('redirect')?.startsWith('/subscription') ? 'paid' : 'trial');
+  const [confirmationDestination, setConfirmationDestination] = useState<'/dashboard' | '/subscription'>('/dashboard');
+  const [confirmationStatus, setConfirmationStatus] = useState('');
+  const [isResendingConfirmation, setIsResendingConfirmation] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const isRedirecting = useRef(false);
-  const { signUp, signIn, sendPasswordReset, user, loading } = useAuth();
+  const { signUp, signIn, resendSignupConfirmation, sendPasswordReset, user, loading } = useAuth();
 
   const goToDestination = useCallback(() => {
     if (isRedirecting.current) return;
@@ -107,18 +110,36 @@ const AuthPage: React.FC = () => {
     setFormError('');
     try {
       const destination = signupChoice === 'paid' ? '/subscription' : '/dashboard';
+      setConfirmationDestination(destination);
       const { error, session } = await signUp(parsed.data.email, parsed.data.password, parsed.data.fullName, parsed.data.category, destination);
       if (error) setFormError(authErrorMessage(error, 'signUp'));
       else if (session) goToDestination();
       else {
         setPassword('');
         setConfirmPassword('');
+        setConfirmationStatus('');
         setView('check-email');
       }
     } catch {
       setFormError(authErrorMessage(null, 'signUp'));
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!email || isResendingConfirmation) return;
+    setIsResendingConfirmation(true);
+    setFormError('');
+    setConfirmationStatus('');
+    try {
+      const { error } = await resendSignupConfirmation(email, confirmationDestination);
+      if (error) setFormError(authErrorMessage(error, 'signUp'));
+      else setConfirmationStatus('A fresh confirmation link has been sent to ' + email + '.');
+    } catch {
+      setFormError(authErrorMessage(null, 'signUp'));
+    } finally {
+      setIsResendingConfirmation(false);
     }
   };
 
@@ -209,7 +230,7 @@ const AuthPage: React.FC = () => {
             <legend className="px-1 text-[15px] font-semibold text-[#172947]">Choose how to start</legend>
             <label className="flex cursor-pointer items-start gap-2.5 rounded-lg p-2 hover:bg-white">
               <input type="radio" name="signup-choice" checked={signupChoice === 'trial'} onChange={() => setSignupChoice('trial')} disabled={isLoading} className="mt-1 accent-[#2E69BF]" />
-              <span><strong className="block text-[#172947]">Start a three-day trial</strong>Try AI-generated and PDF quizzes. AI Tutor and past questions require a paid exam plan.</span>
+              <span><strong className="block text-[#172947]">Start a three-day trial</strong>Get past questions for every exam, AI-generated quizzes, and PDF quizzes. AI Tutor requires a paid exam plan.</span>
             </label>
             <label className="flex cursor-pointer items-start gap-2.5 rounded-lg p-2 hover:bg-white">
               <input type="radio" name="signup-choice" checked={signupChoice === 'paid'} onChange={() => setSignupChoice('paid')} disabled={isLoading} className="mt-1 accent-[#2E69BF]" />
@@ -227,8 +248,10 @@ const AuthPage: React.FC = () => {
         </form>}
 
         {(view === 'check-email' || view === 'reset-sent') && <div className="space-y-5 text-center text-slate-600">
-          <p>{view === 'check-email' ? 'Open the confirmation link sent to' : 'If an account exists, a password reset link was sent to'} <strong className="break-all text-slate-900">{email}</strong>.</p>
-          <p className="text-base">{view === 'check-email' ? 'After confirming your email, return here to sign in.' : 'Open the link to choose a new password.'} Check your spam folder if you do not see it.</p>
+          <p>{view === 'check-email' ? 'Check for a confirmation link at' : 'If an account exists, a password reset link was sent to'} <strong className="break-all text-slate-900">{email}</strong>.</p>
+          <p className="text-base">{view === 'check-email' ? 'Open the link to confirm your email. It will return you here and continue to your account.' : 'Open the link to choose a new password.'} Check your spam folder if it is not in your inbox.</p>
+          {view === 'check-email' && confirmationStatus && <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-left text-[14px] text-emerald-800" role="status">{confirmationStatus}</p>}
+          {view === 'check-email' && <Button type="button" onClick={handleResendConfirmation} isLoading={isResendingConfirmation} className="w-full">Resend confirmation link</Button>}
           <Button type="button" onClick={() => switchView('signin')} className="w-full">Back to sign in</Button>
         </div>}
       </Card>

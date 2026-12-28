@@ -73,7 +73,7 @@ const PaymentDetailsPage = () => {
           <ul className="mt-3 grid gap-2.5 text-[15px] text-slate-700 sm:grid-cols-2">
             {[...pastQuestionFeatures, ...PLAN_FEATURES.slice(1)].map(feature => <li key={feature} className="flex items-start gap-2"><CheckCircleIcon className="shrink-0 text-[#278064]" fontSize="small" />{feature}</li>)}
           </ul>
-          <p className="mt-3 text-[14px] leading-5 text-slate-500">This plan includes past questions for {planOption.exams.map(id => EXAM_LABELS[id]).join(' and ')}. AI-generated and PDF quizzes are available during the three-day trial; AI Tutor requires an active paid exam plan.</p>
+          <p className="mt-3 text-[14px] leading-5 text-slate-500">This plan includes past questions for {planOption.exams.map(id => EXAM_LABELS[id]).join(' and ')}. The three-day trial includes past questions for every exam, AI-generated quizzes, and PDF quizzes; AI Tutor requires an active paid exam plan.</p>
 
           <div className="mt-6 border-t border-[#E2EAF5] pt-5">
             <h3 className="text-[16px] font-semibold text-[#172947]">Payment method</h3>

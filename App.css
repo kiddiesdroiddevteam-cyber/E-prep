@@ -299,6 +299,14 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .study-main .subscription-plan-card--bundle { border: 2px solid #2e69bf; background-color: #f4f8fd; }
 .study-main input:not([type="range"]):not([type="file"]), .study-main select, .study-main textarea { border-color: #dce5f1; border-radius: 9px; }
 .study-main input:focus, .study-main select:focus, .study-main textarea:focus { border-color: var(--iw-brand); outline: none; box-shadow: 0 0 0 3px var(--iw-brand-soft); }
+.math-expression math { font-size: 1.08em; }
+.math-expression--display { display: block; max-width: 100%; margin-block: .45em; overflow-x: auto; text-align: center; }
+.math-expression--display math { display: block; }
+.indeterminate-progress-fill { width: 34%; animation: study-loading-slide 1.2s ease-in-out infinite; }
+@keyframes study-loading-slide {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(310%); }
+}
 .study-main input[type="range"] { accent-color: var(--iw-brand); }
 .exam-logo { vertical-align: middle; }
 
@@ -629,6 +637,7 @@ html[data-theme="dark"] .ui-panel {
 
 html[data-theme="dark"] .study-main .subscription-plan-card--active { border-color: #74c7a0; background-color: #1d352d; }
 html[data-theme="dark"] .study-main .subscription-plan-card--bundle { border-color: #79aaf4; background-color: #1d3654; }
+html[data-theme="dark"] .subscription-plan-card--bundle .exam-logo { border-color: #1d3654 !important; }
 html[data-theme="dark"] .subscription-plan-active-badge { background-color: #29483b; color: #b5e4cb; }
 html[data-theme="dark"] .subscription-plan-savings-badge { background-color: #294263; color: #b9d3fa; }
 
@@ -809,7 +818,15 @@ html[data-theme="dark"] .ai-tutor-footnote { color: var(--iw-muted); }
 html[data-theme="dark"] .learning-auth { background: var(--iw-paper) !important; }
 html[data-theme="dark"] .learning-auth .learning-auth-card { border-color: var(--iw-border); background: var(--iw-surface); }
 html[data-theme="dark"] .learning-auth .learning-auth-panel { background: #1b293b; }
-html[data-theme="dark"] .learning-auth input { border-color: var(--iw-border) !important; background: #111a27 !important; color: var(--iw-ink); }
+html[data-theme="dark"] .learning-auth input:not([type="radio"]):not([type="checkbox"]) { border-color: var(--iw-border) !important; background: #111a27 !important; color: var(--iw-ink); }
+html[data-theme="dark"] .learning-auth select { border-color: var(--iw-border) !important; background: #111a27 !important; color: var(--iw-ink) !important; }
+html[data-theme="dark"] .learning-auth option { background: #111a27; color: var(--iw-ink); }
+html[data-theme="dark"] .learning-auth fieldset { border-color: var(--iw-border) !important; background: #172331 !important; color: var(--iw-muted) !important; }
+html[data-theme="dark"] .learning-auth fieldset label:hover { background: #202d3e !important; }
+html[data-theme="dark"] .learning-auth [class~="text-[#52627A]"] { color: var(--iw-muted) !important; }
+html[data-theme="dark"] .learning-auth [class~="bg-emerald-50"] { background: #20392f !important; }
+html[data-theme="dark"] .learning-auth [class~="border-emerald-200"] { border-color: #345847 !important; }
+html[data-theme="dark"] .learning-auth [class~="text-emerald-800"] { color: #b5e4cb !important; }
 html[data-theme="dark"] .learning-auth [class~="bg-white"] { background: var(--iw-surface) !important; }
 html[data-theme="dark"] .learning-auth [class~="bg-[#F4F7FC]"] { background: var(--iw-brand-soft) !important; }
 html[data-theme="dark"] .learning-auth [class~="text-[#172947]"],

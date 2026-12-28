@@ -26,7 +26,7 @@ export function normalizeExamType(value: unknown): ExamType | null {
 export function normalizePlanType(value: unknown): PlanType | null {
   if (typeof value === "string") {
     const normalized = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    if (["jamb-waec", "waec-jamb"].includes(normalized)) return "jamb_waec";
+    if (["jamb-waec", "waec-jamb", "jamb-and-waec", "waec-and-jamb"].includes(normalized)) return "jamb_waec";
   }
   return normalizeExamType(value);
 }

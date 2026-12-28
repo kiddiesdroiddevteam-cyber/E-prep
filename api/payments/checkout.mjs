@@ -12,7 +12,7 @@ export async function POST(request) {
     try { body = await readJson(request); }
     catch { return json({ error: 'Invalid checkout request.' }, 400); }
     if (!isProvider(body?.provider)) return json({ error: 'Choose OPay, Paystack, or Flutterwave.' }, 400);
-    const plan = pricedPlan(body?.examType, body?.billingPeriod);
+    const plan = pricedPlan(body?.examType ?? body?.plan, body?.billingPeriod ?? body?.period);
     if (!plan) return json({ error: 'Choose an exam and monthly or yearly billing.' }, 400);
 
     try {

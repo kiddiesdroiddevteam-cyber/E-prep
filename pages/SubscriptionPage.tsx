@@ -8,6 +8,12 @@ import { BillingAccess, EXAM_LABELS, EXAMS, getBillingAccess, PLAN_FEATURES, PLA
 type Period = 'monthly' | 'yearly';
 type Membership = BillingAccess;
 
+const yearlyDiscount = (plan: (typeof PLAN_OPTIONS)[number]) => {
+  const standardYearlyPrice = plan.monthly * 12;
+  const saved = Math.max(0, standardYearlyPrice - plan.yearly);
+  return { saved };
+};
+
 const money = (amount: number) => `₦${amount.toLocaleString('en-NG')}`;
 
 async function paymentResponse(response: Response) {
@@ -58,7 +64,7 @@ const SubscriptionPage: React.FC = () => {
           <h1 className="mb-3 text-[34px] font-semibold leading-tight tracking-[-.035em] text-[#172947] sm:text-[42px]">Choose your exam access</h1>
         </header>
 
-        {membership?.trialActive && membership.trialEndsAt && <p className="mb-5 rounded-xl border border-[#D9E5F2] bg-[#F4F8FD] p-4 text-[15px] leading-6 text-[#405775]">Your three-day trial ends {new Date(membership.trialEndsAt).toLocaleString('en-NG')}. It includes AI-generated and PDF quizzes. AI Tutor and past questions need an active paid exam plan.</p>}
+        {membership?.trialActive && membership.trialEndsAt && <p className="mb-5 rounded-xl border border-[#D9E5F2] bg-[#F4F8FD] p-4 text-[15px] leading-6 text-[#405775]">Your three-day trial ends {new Date(membership.trialEndsAt).toLocaleString('en-NG')}. It includes past questions for every exam, AI-generated quizzes, and PDF quizzes. AI Tutor requires a paid exam plan.</p>}
         {membership?.paidActive && <section className="mb-5 rounded-xl border border-[#D6E9DC] bg-[#F0F7F2] p-4 text-[15px] text-[#285D48]">
           <h2 className="font-semibold">Your active exam access</h2>
           <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
@@ -105,11 +111,11 @@ const SubscriptionPage: React.FC = () => {
                 </div>
                 {isActive
                   ? <span className="subscription-plan-active-badge shrink-0 rounded-full bg-[#D6E9DC] px-2.5 py-1 text-[12px] font-bold text-[#285D48]">Already active</span>
-                  : isBundle && <span className="subscription-plan-savings-badge shrink-0 rounded-full bg-[#DCEAFB] px-2.5 py-1 text-[12px] font-bold text-[#24569A]">Save 30%</span>}
+                  : isBundle && <span className="subscription-plan-savings-badge shrink-0 rounded-full bg-[#DCEAFB] px-2.5 py-1 text-[12px] font-bold text-[#24569A]">Save 30% vs separate plans</span>}
               </div>
               {coveredExams.length > 0 && !isActive && <p className="mt-2 text-[13px] leading-5 text-amber-800">Already active: {coveredExams.map(item => `${EXAM_LABELS[item.id]} until ${new Date(item.expiresAt!).toLocaleDateString('en-NG')}`).join(' · ')}. The bundle also includes your remaining exam.</p>}
               <p className="mt-4 tabular-nums text-[30px] font-bold tracking-[-.025em] text-[#172947]">{money(plan[period])}<span className="ml-1 text-[14px] font-medium tracking-normal text-slate-500">/{period === 'monthly' ? 'month' : 'year'}</span></p>
-              {period === 'yearly' && <p className="mt-1 text-[13px] text-slate-500">Yearly access · no automatic renewal</p>}
+              {period === 'yearly' && <p className="mt-1 text-[13px] leading-5 text-slate-600">Save {money(yearlyDiscount(plan).saved)} versus 12 monthly payments—the equivalent of 2 months free · no automatic renewal</p>}
               </div>
               <ul className="space-y-2.5 border-t border-[#E2EAF5] pt-4 text-[14px] leading-5 text-slate-700 lg:col-start-2 lg:row-span-2 lg:my-0 lg:self-center lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
                 {features.map(feature => <li key={feature} className="flex items-start gap-2"><CheckCircleIcon className="mt-0.5 shrink-0 text-[#278064]" fontSize="small" /><span>{feature}</span></li>)}
@@ -123,7 +129,7 @@ const SubscriptionPage: React.FC = () => {
           })}
         </section>
 
-        <p className="mt-5 text-[14px] leading-5 text-slate-500">A three-day Starter trial includes AI-generated and PDF quizzes. AI Tutor and exam-specific past questions require an active paid exam plan. Each plan includes every feature listed on its card. Payments renew manually.</p>
+        <p className="mt-5 text-[14px] leading-5 text-slate-500">A three-day Starter trial includes past questions for every exam, AI-generated quizzes, and PDF quizzes. AI Tutor requires an active paid exam plan. Each plan includes every feature listed on its card. Payments renew manually.</p>
         {!user && <p className="mt-3 text-[14px] text-slate-600"><Link to="/auth" className="font-semibold text-[#2E69BF] underline">Sign in</Link> or create an account to complete checkout.</p>}
       </div>
     </main>

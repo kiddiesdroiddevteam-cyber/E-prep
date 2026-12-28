@@ -76,6 +76,7 @@ interface QuizFlowPageProps {
 
 const QuizFlowPage: React.FC<QuizFlowPageProps> = ({ onBackToDashboard }) => {
   const [flowState, setFlowState] = useState<QuizFlowState>('restoring');
+  const [questionLoadingLabel, setQuestionLoadingLabel] = useState('Preparing your questions…');
   const [currentQuiz, setCurrentQuiz] = useState<Quiz | null>(null);
   const [quizProgress, setQuizProgress] = useState<QuizProgress | null>(null);
   const [quizResult, setQuizResult] = useState<QuizResult | null>(null);
@@ -179,6 +180,11 @@ const handleLoadHistory = async (quizAttemptId: string) => {
 
 
   const handleStartQuiz = useCallback(async (settings: QuizSettings) => {
+    setQuestionLoadingLabel(settings.mode === QuizMode.PDF_UPLOAD
+      ? 'Creating questions from your PDF…'
+      : settings.mode === QuizMode.AI_GENERATED
+        ? 'Creating your practice questions…'
+        : 'Loading past questions…');
     setFlowState('loading');
     setError(null);
     try {
@@ -411,9 +417,13 @@ setFlowState("results");
         return <QuizSetup onStartQuiz={handleStartQuiz} />;
       case 'loading':
         return (
-          <div className="flex flex-col items-center justify-center h-96">
+          <div className="mx-auto flex h-96 w-full max-w-xl flex-col items-center justify-center px-5" role="status" aria-live="polite">
             <LoaderIcon className="w-16 h-16 animate-spin text-[#172947]" />
-            <p className="mt-4 text-xl text-gray-700">Preparing your questions…</p>
+            <p className="mt-4 text-xl text-gray-700">{questionLoadingLabel}</p>
+            <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-[#EAF2FC]" role="progressbar" aria-label={questionLoadingLabel} aria-valuetext="Working">
+              <div className="indeterminate-progress-fill h-full rounded-full bg-[#2E69BF]" />
+            </div>
+            <p className="mt-2 text-sm text-slate-500">This can take a little while. Keep this page open.</p>
           </div>
         );
       case 'playing':

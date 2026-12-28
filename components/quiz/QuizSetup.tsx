@@ -12,6 +12,31 @@ import { authApi } from '@/services/authApi';
 import { normalizeExamType } from '@/services/billingService';
 import ExamLogo, { examOptions } from '@/components/ExamLogo';
 
+const PDF_IMPORT_API_BASE = (import.meta.env.VITE_PDF_API_BASE_URL || 'https://e-prep-server.onrender.com').replace(/\/+$/, '');
+
+function uploadPdf(file: File, onProgress: (percent: number | null) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', PDF_IMPORT_API_BASE + '/api/upload-pdf');
+    request.timeout = 120_000;
+    request.upload.onprogress = event => onProgress(event.lengthComputable ? Math.round((event.loaded / event.total) * 100) : null);
+    request.onerror = () => reject(new Error('network'));
+    request.ontimeout = () => reject(new Error('timeout'));
+    request.onload = () => {
+      let payload: { contentId?: unknown } | null = null;
+      try { payload = JSON.parse(request.responseText); } catch { /* Report a recoverable upload error below. */ }
+      if (request.status < 200 || request.status >= 300 || typeof payload?.contentId !== 'string' || !payload.contentId) {
+        reject(new Error('upload'));
+        return;
+      }
+      resolve(payload.contentId);
+    };
+    const formData = new FormData();
+    formData.append('pdf', file);
+    request.send(formData);
+  });
+}
+
 interface QuizSetupProps {
   onStartQuiz: (settings: QuizSettings) => void;
 }
@@ -27,6 +52,8 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
   const [numQuestions, setNumQuestions] = useState<number>(10); // Default to 10 questions
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isUploadingPdf, setIsUploadingPdf] = useState<boolean>(false);
+  const [pdfStage, setPdfStage] = useState<'uploading' | 'extracting' | null>(null);
+  const [pdfUploadPercent, setPdfUploadPercent] = useState<number | null>(0);
   const [pdfExtractedText, setExtractedPdfText] = useState<string>(''); // New state to hold extracted PDF text
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [pdfMessage, setPdfMessage] = useState('');
@@ -154,10 +181,13 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
     if (!file.name.toLowerCase().endsWith('.pdf')) {
       setPdfError('Choose a PDF file to continue.');
       setPdfMessage('');
+      event.target.value = '';
       return;
     }
 
     setIsUploadingPdf(true);
+    setPdfStage('uploading');
+    setPdfUploadPercent(0);
     setUploadedFileName(file.name);
     setPdfContentId(null);
     setExtractedPdfText('');
@@ -166,21 +196,19 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
     setFormError('');
 
     try {
-      const formData = new FormData();
-      formData.append('pdf', file);
-
-      const uploadResponse = await fetch('https://e-prep-server.onrender.com/api/upload-pdf', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const uploadData = await uploadResponse.json().catch(() => null);
-      const contentId = uploadData?.contentId;
-      if (!uploadResponse.ok || typeof contentId !== 'string' || !contentId) throw new Error('upload');
-
-      const textResponse = await fetch(`https://e-prep-server.onrender.com/api/get-pdf-content/${contentId}`);
+      const contentId = await uploadPdf(file, setPdfUploadPercent);
+      setPdfStage('extracting');
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 120_000);
+      let textResponse: Response;
+      try {
+        textResponse = await fetch(PDF_IMPORT_API_BASE + '/api/get-pdf-content/' + encodeURIComponent(contentId), { signal: controller.signal });
+      } finally {
+        window.clearTimeout(timeout);
+      }
       const textData = await textResponse.json().catch(() => null);
       if (!textResponse.ok || typeof textData?.pdfText !== 'string' || !textData.pdfText.trim()) throw new Error('extract');
+      if (textData.pdfText.length > 50_000) throw new Error('too-long');
       setExtractedPdfText(textData.pdfText);
       setPdfContentId(contentId);
       setPdfMessage('Your PDF is ready. Choose the number of questions, then start your quiz.');
@@ -191,9 +219,16 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
       setPdfContentId(null);
       setExtractedPdfText('');
       setPdfMessage('');
-      setPdfError('We could not prepare this PDF. Check that it is readable and try again.');
+      setPdfError(error instanceof Error && error.message === 'too-long'
+        ? 'This PDF has too much text for one quiz. Split it into shorter sections and upload one section at a time.'
+        : error instanceof Error && (error.message === 'timeout' || error.name === 'AbortError')
+          ? 'PDF preparation is taking too long. Please try again in a moment.'
+          : 'We could not prepare this PDF. Check your connection and that the file is readable, then try again.');
+      event.target.value = '';
     } finally {
       setIsUploadingPdf(false);
+      setPdfStage(null);
+      setPdfUploadPercent(0);
     }
   };
 
@@ -215,7 +250,7 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
         return;
       }
       const examId = normalizeExamType(selectedExamType);
-      if (!examId || !access.membership.activeExams[examId]) {
+      if (!examId || (!access.membership.trialActive && !access.membership.activeExams[examId])) {
         window.location.assign(`/subscription?exam=${encodeURIComponent(examId ?? selectedExamType)}`);
         return;
       }
@@ -283,7 +318,7 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
 
                 {!billingLoading && access?.membership.trialActive && (
                   <div className="mb-4 rounded-xl border border-[#EAF2FC] bg-[#EAF2FC] p-3 text-[16px] leading-5 text-[#574F65]">
-                    Your three-day trial is available until {new Date(access.membership.trialEndsAt!).toLocaleString()}. AI and PDF quizzes are included; AI Tutor and past questions need a paid exam plan.
+                    Your three-day trial is available until {new Date(access.membership.trialEndsAt!).toLocaleString()}. Past questions for every exam, AI-generated quizzes, and PDF quizzes are included. AI Tutor requires a paid exam plan.
                   </div>
                 )}
                 {!billingLoading && access && !access.membership.active && (
@@ -323,13 +358,13 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
 
                           {uniqueExamTypes.map((type) => {
                             const examId = normalizeExamType(type);
-                            const unlocked = Boolean(examId && access?.membership.activeExams[examId]);
+                            const unlocked = Boolean(examId && (access?.membership.trialActive || access?.membership.activeExams[examId]));
                             return <option key={type} value={type}>{type}{unlocked ? '' : ' · plan needed'}</option>;
                           })}
                         </select>
                         {selectedExamLogo && <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#D6E9DC] bg-[#F0F7F2] px-3 py-2"><ExamLogo exam={selectedExamLogo} /><span className="text-[14px] font-semibold text-[#285D48]">{selectedExamLogo.label} practice</span></div>}
                         <p className="mt-1.5 text-[16px] text-slate-500">
-                          Past questions require an active plan for the selected exam. <a href="/subscription" className="text-[#172947] underline">View exam plans</a>.
+                          {access?.membership.trialActive ? 'Your trial includes past questions for every exam.' : 'Past questions require an active plan for the selected exam.'} <a href="/subscription" className="text-[#172947] underline">View exam plans</a>.
                         </p>
                       </div>
 
@@ -409,7 +444,12 @@ const QuizSetup: React.FC<QuizSetupProps> = ({ onStartQuiz }) => {
                         disabled={isUploadingPdf}
                         className="w-full p-3 bg-white text-slate-700 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#EAF2FC] focus:border-[#2E69BF] outline-none file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-base file:font-semibold file:bg-[#2E69BF] file:text-white hover:file:bg-[#1E4E90]"
                       />
-                      {isUploadingPdf && <p className="mt-2 text-base text-slate-600" role="status">Preparing “{uploadedFileName}”…</p>}
+                      {isUploadingPdf && <div className="mt-3" role="status" aria-live="polite">
+                        <p className="text-[14px] font-medium text-slate-600">{pdfStage === 'uploading' ? 'Uploading “' + uploadedFileName + '”…' + (pdfUploadPercent === null ? '' : ' ' + pdfUploadPercent + '%') : 'Extracting text from “' + uploadedFileName + '”…'}</p>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#EAF2FC]" role="progressbar" aria-label={pdfStage === 'uploading' ? 'Uploading PDF' : 'Extracting PDF text'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pdfStage === 'uploading' ? pdfUploadPercent ?? undefined : undefined} aria-valuetext={pdfStage === 'extracting' ? 'Extracting text from your PDF' : undefined}>
+                          <div className={'h-full rounded-full bg-[#2E69BF] ' + (pdfStage === 'extracting' || pdfUploadPercent === null ? 'indeterminate-progress-fill' : 'transition-[width]')} style={pdfStage === 'uploading' && pdfUploadPercent !== null ? { width: pdfUploadPercent + '%' } : undefined} />
+                        </div>
+                      </div>}
                       {!isUploadingPdf && pdfMessage && <p className="mt-2 text-base text-emerald-700" role="status">{pdfMessage}</p>}
                       {pdfError && <p className="mt-2 text-base text-red-600" role="alert">{pdfError}</p>}
                     </div>

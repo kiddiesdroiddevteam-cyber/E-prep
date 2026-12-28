@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Quiz, QuizProgress, UserAnswer } from '../../types';
 import QuestionImage from './QuestionImage';
+import MathText from '../MathText';
 
 interface QuizPlayerProps {
   quiz: Quiz;
@@ -15,6 +16,7 @@ const QuizPlayer: React.FC<QuizPlayerProps> = ({ quiz, initialProgress, onSubmit
   const [timeLeft, setTimeLeft] = useState(() => Math.max(0, Math.ceil((initialProgress.expiresAt - Date.now()) / 1000)));
   const answerRef = useRef(userAnswers);
   const submittedRef = useRef(false);
+  const preloadedImagesRef = useRef<HTMLImageElement[]>([]);
   answerRef.current = userAnswers;
 
   const handleSubmit = useCallback(() => {
@@ -61,12 +63,32 @@ const QuizPlayer: React.FC<QuizPlayerProps> = ({ quiz, initialProgress, onSubmit
   const isLastQuestion = currentQuestionIndex === quiz.questions.length - 1;
 
   useEffect(() => {
-    const nextImage = quiz.questions[currentQuestionIndex + 1]?.imageUrl ?? quiz.questions[currentQuestionIndex + 1]?.image;
-    if (!nextImage) return;
-    const preloadedImage = new Image();
-    preloadedImage.decoding = 'async';
-    preloadedImage.src = nextImage;
-  }, [currentQuestionIndex, quiz.questions]);
+    const urls = [...new Set(quiz.questions
+      .map(question => question.imageUrl ?? question.image)
+      .filter((url): url is string => Boolean(url)))];
+    const queued = [...urls];
+    const active = new Set<HTMLImageElement>();
+    let cancelled = false;
+
+    const loadNext = () => {
+      if (cancelled || !queued.length) return;
+      const image = new Image();
+      image.decoding = 'async';
+      active.add(image);
+      image.onload = image.onerror = () => {
+        active.delete(image);
+        if (image.complete && image.naturalWidth > 0) preloadedImagesRef.current.push(image);
+        loadNext();
+      };
+      image.src = queued.shift()!;
+    };
+
+    for (let index = 0; index < Math.min(3, queued.length); index += 1) loadNext();
+    return () => {
+      cancelled = true;
+      active.forEach(image => { image.onload = null; image.onerror = null; });
+    };
+  }, [quiz.questions]);
 
   const handleAnswerSelect = (choiceIndex: number) => {
     setUserAnswers(previous => new Map(previous).set(currentQuestion.id, choiceIndex));
@@ -111,7 +133,7 @@ const QuizPlayer: React.FC<QuizPlayerProps> = ({ quiz, initialProgress, onSubmit
             <span className="rounded-lg bg-[#E8F4EE] px-3 py-1.5 text-[13px] font-semibold text-[#235D47]">{answeredCount} answered</span>
           </div>
 
-          <h3 className="max-w-3xl whitespace-pre-line break-words text-[21px] font-semibold leading-[1.55] text-[#172947] sm:text-[25px]">{currentQuestion.prompt}</h3>
+          <h3 className="max-w-3xl whitespace-pre-line break-words text-[21px] font-semibold leading-[1.55] text-[#172947] sm:text-[25px]"><MathText>{currentQuestion.prompt}</MathText></h3>
 
           <QuestionImage key={currentQuestion.id} src={sourceImage} loading="eager" />
 
@@ -127,7 +149,7 @@ const QuizPlayer: React.FC<QuizPlayerProps> = ({ quiz, initialProgress, onSubmit
                   className={`ui-choice flex min-h-[62px] w-full items-start gap-3 rounded-2xl border px-4 py-3.5 text-left text-[16px] leading-7 ${chosen ? 'border-[#D39A32] bg-[#FFF4DF] text-[#785214] shadow-[0_0_0_1px_#D39A32]' : 'border-[#E2EAF5] bg-white text-[#172947] hover:border-[#B7CCE8] hover:bg-[#F7FAFF]'}`}
                 >
                   <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[14px] font-bold ${chosen ? 'bg-[#F3B13F] text-[#172947]' : 'bg-[#EDF3FA] text-[#60718B]'}`}>{String.fromCharCode(65 + index)}</span>
-                  <span className="min-w-0 whitespace-pre-line break-words">{choice}</span>
+                  <MathText className="min-w-0 whitespace-pre-line break-words">{choice}</MathText>
                 </button>
               );
             })}

@@ -18,8 +18,8 @@ export async function POST(request) {
     const membership = await currentMembership(user);
     if (!membership.active) return json({ error: 'Subscribe to start or continue practicing.', upgradeRequired: true }, 403);
     const examId = normalizeExamId(selected.examType);
-    if (!examId || !membership.activeExams[examId]) {
-      return json({ error: 'Past questions for this exam need their own active exam plan.', upgradeRequired: true, examType: examId }, 403);
+    if (!examId || (!membership.trialActive && !membership.activeExams[examId])) {
+      return json({ error: 'Past questions for this exam need an active trial or exam plan.', upgradeRequired: true, examType: examId }, 403);
     }
 
     const url = new URL('https://past-questions-api.onrender.com/api/questions');
