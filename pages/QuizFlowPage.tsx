@@ -114,11 +114,12 @@ const QuizFlowPage: React.FC<QuizFlowPageProps> = ({ onBackToDashboard }) => {
     setQuizProgress(progress);
     if (!activeSessionKey || !currentQuiz) return;
     if (!saveQuizSession(activeSessionKey, currentQuiz, progress)) {
-      setError('Your exam is in progress, but this browser could not save it. Keep this tab open until you finish.');
+      setError('Your quiz is in progress, but this browser couldn’t save your latest progress. Keep this tab open until you finish.');
     }
   }, [activeSessionKey, currentQuiz]);
 
 const handleLoadHistory = async (quizAttemptId: string) => {
+  setError(null);
   try {
     // Get user once
     const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -149,18 +150,27 @@ const handleLoadHistory = async (quizAttemptId: string) => {
     // 3. Rehydrate result
     const rehydratedResult: QuizResult = {
       score: resultData.score,
-      answers: resultData.answers,
-      topicPerformance: resultData.topic_performance
+      answers: Array.isArray(resultData.answers) ? resultData.answers : [],
+      topicPerformance: Array.isArray(resultData.topic_performance) ? resultData.topic_performance : [],
     };
 
     // 4. Rehydrate quiz
-    const rehydratedQuiz = {
-      questions: attempt.questions,
+    const attemptQuestions = Array.isArray(attempt.questions) ? attempt.questions : [];
+    const rehydratedQuiz: Quiz = {
+      id: typeof attempt.quiz_id === 'string' ? attempt.quiz_id : quizAttemptId,
+      questions: attemptQuestions,
       settings: {
-        mode: attempt.mode,
+        mode: attempt.mode === 'past'
+          ? QuizMode.PAST_QUESTIONS
+          : attempt.mode === 'pdf_upload' ? QuizMode.PDF_UPLOAD : QuizMode.AI_GENERATED,
         selectedSubject: attempt.subject,
         examType: attempt.exam,
-        numQuestions: attempt.total_questions
+        selectedExamType: attempt.exam,
+        topicName: attempt.mode === 'ai_generated' ? attempt.subject : undefined,
+        topic: attempt.mode === 'ai_generated' && typeof attempt.subject === 'string'
+          ? { id: `history-${attempt.quiz_id ?? quizAttemptId}`, name: attempt.subject }
+          : undefined,
+        numQuestions: Number.isInteger(attempt.total_questions) ? attempt.total_questions : attemptQuestions.length,
       }
     };
 
@@ -173,7 +183,7 @@ const handleLoadHistory = async (quizAttemptId: string) => {
 
   } catch (error) {
     console.error('Could not load quiz history:', error);
-    setError('We could not load this quiz. Please try again.');
+    setError('This saved quiz couldn’t be opened. Choose another quiz from the options below.');
     setFlowState('setup');
   }
 };
@@ -251,13 +261,13 @@ const handleLoadHistory = async (quizAttemptId: string) => {
       };
       setQuizProgress(progress);
       if (activeSessionKey && !saveQuizSession(activeSessionKey, newQuiz, progress)) {
-        setError('Your exam is in progress, but this browser could not save it. Keep this tab open until you finish.');
+        setError('Your quiz is in progress, but this browser couldn’t save your latest progress. Keep this tab open until you finish.');
       }
       setCurrentQuiz(newQuiz);
       setFlowState('playing');
     } catch (err: any) {
       console.error('Could not start quiz:', err);
-      setError('We could not start your quiz. Check your selections and try again.');
+      setError('We couldn’t load questions for those settings. Review your selections and try again.');
       setFlowState('setup');
     }
   }, [activeSessionKey]);
@@ -370,12 +380,13 @@ setFlowState("results");
     }
     catch (err) {
       console.error('Could not save quiz results:', err);
-      setError('Your results are shown, but could not be saved to your account.');
+      setError('Your score is ready, but this attempt couldn’t be saved to your account. It may not appear in your quiz history.');
       setFlowState('results'); // Still show results, but indicate save failure
     }
   }, [activeSessionKey, currentQuiz]);
 
   const handleRestart = useCallback(() => {
+    setError(null);
     if (currentQuiz) {
       const progress: QuizProgress = {
         currentQuestionIndex: 0,
@@ -384,13 +395,14 @@ setFlowState("results");
       };
       setQuizProgress(progress);
       if (activeSessionKey && !saveQuizSession(activeSessionKey, currentQuiz, progress)) {
-        setError('Your exam is in progress, but this browser could not save it. Keep this tab open until you finish.');
+        setError('Your quiz is in progress, but this browser couldn’t save your latest progress. Keep this tab open until you finish.');
       }
       setFlowState('playing');
     }
   }, [activeSessionKey, currentQuiz]);
 
   const handleNewQuiz = useCallback(() => {
+    setError(null);
     if (activeSessionKey) {
       try { localStorage.removeItem(activeSessionKey); } catch { /* Ignore unavailable storage. */ }
     }
@@ -449,8 +461,9 @@ setFlowState("results");
         </button>
       )}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg relative mb-6" role="alert">
-          <span className="block sm:inline">{error}</span>
+        <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-[#E9D9B7] bg-[#FFF9ED] px-4 py-3 text-[15px] leading-6 text-[#6E501C]" role="alert">
+          <p className="min-w-0 flex-1">{error}</p>
+          <button type="button" onClick={() => setError(null)} className="shrink-0 rounded-lg px-2 py-1 text-[14px] font-semibold text-[#6E501C] underline underline-offset-2 hover:bg-[#F8EFD9]" aria-label="Dismiss message">Dismiss</button>
         </div>
       )}
       {renderContent()}

@@ -6,12 +6,13 @@ import {
   Outlet, 
   redirect 
 } from '@tanstack/react-router'
-import { useRouterState } from '@tanstack/react-router'
+import { useRouterState, type ErrorComponentProps } from '@tanstack/react-router'
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { toast, Toaster } from 'sonner';
 import { ProtectedRoute } from './components/protectedRoute';
 import AppNavigation from './components/AppNavigation';
 import { useTheme } from './contexts/ThemeContext';
+import GlobalErrorScreen from './components/GlobalErrorScreen';
 
 const AuthPage = lazy(() => import('./pages/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -24,6 +25,23 @@ const PaymentDetailsPage = lazy(() => import('./pages/PaymentDetailsPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const AITutorPage = lazy(() => import('./pages/AITutorPage'));
+
+const RootRouteError = ({ error, info }: ErrorComponentProps) => {
+  useEffect(() => {
+    console.error('A page failed to render:', error, info?.componentStack);
+  }, [error, info?.componentStack]);
+
+  return (
+    <GlobalErrorScreen
+      title="We couldn’t load this page"
+      message="A problem stopped this page from opening. Reload to try again. If you were taking a quiz, your saved progress may be restored."
+      primaryActionLabel="Reload page"
+      onPrimaryAction={() => window.location.reload()}
+      secondaryActionLabel="Go to iWanPass home"
+      secondaryActionHref="/"
+    />
+  );
+};
 
 const withRouteLoading = (Page: ComponentType) => function LazyRoutePage() {
   return (
@@ -84,6 +102,7 @@ interface MyRouterContext {
 // 2. Define root route with Context
 // We use createRootRouteWithContext so child routes know about 'auth'
 const rootRoute = createRootRouteWithContext<MyRouterContext>()({
+  errorComponent: RootRouteError,
   component: () => (
     <AuthProvider>
       <RoutedContent />
