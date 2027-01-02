@@ -4,7 +4,7 @@ import { authenticatedUser, currentMembership, supabaseAdmin } from '../../serve
 export async function GET(request) {
   try {
     const user = await authenticatedUser(request);
-    if (!user) return json({ error: 'Sign in to practice.' }, 401);
+    if (!user) return json({ error: 'Log in to practice.' }, 401);
     const membership = await currentMembership(user);
     return json({ membership });
   } catch (error) {

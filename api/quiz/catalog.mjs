@@ -27,7 +27,7 @@ async function loadCatalog(token) {
 
 export async function GET(request) {
   try {
-    if (!await authenticatedUser(request)) return json({ error: 'Sign in to practice.' }, 401);
+    if (!await authenticatedUser(request)) return json({ error: 'Log in to practice.' }, 401);
     const token = process.env.PAST_QUESTIONS_API_TOKEN;
     if (!token) throw new Error('PAST_QUESTIONS_API_TOKEN is not configured');
     return json(await loadCatalog(token));

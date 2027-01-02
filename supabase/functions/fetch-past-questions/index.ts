@@ -4,7 +4,7 @@ Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return json({});
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const user = await authenticatedUser(request);
-  if (!user) return json({ error: "Sign in to continue." }, 401);
+  if (!user) return json({ error: "Log in to continue." }, 401);
 
   let body: { examType?: unknown; subject?: unknown; year?: unknown };
   try { body = await request.json(); } catch { return json({ error: "Invalid request." }, 400); }

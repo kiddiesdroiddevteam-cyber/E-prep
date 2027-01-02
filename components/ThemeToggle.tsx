@@ -4,18 +4,21 @@ import { useTheme } from '@/contexts/ThemeContext';
 
 const ThemeToggle = () => {
   const { theme, toggleTheme } = useTheme();
-  const nextTheme = theme === 'dark' ? 'light' : 'dark';
 
   return (
     <button
       type="button"
-      className="app-theme-toggle"
+      className={`app-theme-toggle${theme === 'dark' ? ' is-dark' : ''}`}
       onClick={toggleTheme}
-      aria-label={`Switch to ${nextTheme} mode`}
-      aria-pressed={theme === 'dark'}
-      title={`Switch to ${nextTheme} mode`}
+      role="switch"
+      aria-label="Dark mode"
+      aria-checked={theme === 'dark'}
+      title={`Turn ${theme === 'dark' ? 'off' : 'on'} dark mode`}
     >
-      {theme === 'dark' ? <LightModeRoundedIcon fontSize="small" /> : <DarkModeRoundedIcon fontSize="small" />}
+      <span className="app-theme-toggle-icon" aria-hidden="true">
+        {theme === 'dark' ? <DarkModeRoundedIcon sx={{ fontSize: 16 }} /> : <LightModeRoundedIcon sx={{ fontSize: 16 }} />}
+      </span>
+      <span className="app-theme-toggle-thumb" aria-hidden="true" />
     </button>
   );
 };

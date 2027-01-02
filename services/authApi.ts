@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 export async function authApi<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { data, error } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (error || !token) throw new Error('Please sign in to continue.');
+  if (error || !token) throw new Error('Please log in to continue.');
 
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${token}`);
@@ -17,14 +17,18 @@ export async function authApi<T>(path: string, init: RequestInit = {}): Promise<
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('Study services are temporarily unavailable. Please try again later.');
   }
-  let result: { error?: unknown };
+  let result: { error?: unknown; code?: unknown };
   try {
     result = await response.json();
   } catch {
     throw new Error('Study services are temporarily unavailable. Please try again later.');
   }
   if (!response.ok) {
-    if (response.status >= 500) throw new Error('Study services are temporarily unavailable. Please try again later.');
+    if (response.status >= 500) {
+      const isSafeAiProviderError = typeof result?.code === 'string' && result.code.startsWith('AI_PROVIDER_');
+      if (isSafeAiProviderError && typeof result?.error === 'string') throw new Error(result.error);
+      throw new Error('Study services are temporarily unavailable. Please try again later.');
+    }
     throw new Error(typeof result?.error === 'string' ? result.error : 'Could not complete that request. Please try again.');
   }
   return result as T;

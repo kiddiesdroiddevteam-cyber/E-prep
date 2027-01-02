@@ -22,12 +22,10 @@ function getDriveThumbnail(src: string) {
 const QuestionImage: React.FC<QuestionImageProps> = ({ src, alt = 'Illustration for this question', loading = 'lazy', compact = false }) => {
   const [displaySrc, setDisplaySrc] = useState(src);
   const [failed, setFailed] = useState(!src);
-  const [isLoading, setIsLoading] = useState(Boolean(src));
 
   useEffect(() => {
     setDisplaySrc(src);
     setFailed(!src);
-    setIsLoading(Boolean(src));
   }, [src]);
 
   if (!src) return null;
@@ -35,7 +33,6 @@ const QuestionImage: React.FC<QuestionImageProps> = ({ src, alt = 'Illustration 
   const handleError = () => {
     if (displaySrc !== src) {
       setFailed(true);
-      setIsLoading(false);
       return;
     }
     const fallback = getDriveThumbnail(src);
@@ -44,12 +41,10 @@ const QuestionImage: React.FC<QuestionImageProps> = ({ src, alt = 'Illustration 
       return;
     }
     setFailed(true);
-    setIsLoading(false);
   };
 
   return (
     <figure className={`relative mt-5 flex min-h-24 items-center justify-center overflow-hidden rounded-2xl border border-[#E2EAF5] bg-[#F4F7FC] p-2 sm:p-3 ${compact ? 'max-w-2xl' : ''}`}>
-      {isLoading && <span className="absolute inset-2 animate-pulse rounded-xl bg-[#EFEEE9]" aria-hidden="true" />}
       {failed || !displaySrc ? (
         <figcaption className="relative px-4 py-7 text-center text-[15px] font-medium text-[#60718B]">This question’s image could not be loaded.</figcaption>
       ) : (
@@ -59,7 +54,6 @@ const QuestionImage: React.FC<QuestionImageProps> = ({ src, alt = 'Illustration 
           className="relative mx-auto max-h-[420px] max-w-full rounded-xl object-contain"
           loading={loading}
           decoding="async"
-          onLoad={() => setIsLoading(false)}
           onError={handleError}
         />
       )}

@@ -6,7 +6,7 @@ import { authenticatedUser, claimPaymentAction, createOrder, markOrderFailed } f
 export async function POST(request) {
   try {
     const user = await authenticatedUser(request);
-    if (!user) return json({ error: 'Sign in before choosing a payment method.' }, 401);
+    if (!user) return json({ error: 'Log in before choosing a payment method.' }, 401);
     if (process.env.PAYMENTS_ENABLED !== 'true') return json({ error: 'Checkout is temporarily unavailable. Please try again later.' }, 503);
     let body;
     try { body = await readJson(request); }

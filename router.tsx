@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ComponentType } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { 
   createRouter, 
   createRoute, 
@@ -8,11 +8,14 @@ import {
 } from '@tanstack/react-router'
 import { useRouterState, type ErrorComponentProps } from '@tanstack/react-router'
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { safeAuthRedirect } from './authRedirect';
 import { toast, Toaster } from 'sonner';
 import { ProtectedRoute } from './components/protectedRoute';
 import AppNavigation from './components/AppNavigation';
 import { useTheme } from './contexts/ThemeContext';
 import GlobalErrorScreen from './components/GlobalErrorScreen';
+import LoadingIndicator from './components/ui/LoadingIndicator';
+import { RouteLoadingContext, useRouteLoading } from './contexts/RouteLoadingContext';
 
 const AuthPage = lazy(() => import('./pages/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -25,6 +28,12 @@ const PaymentDetailsPage = lazy(() => import('./pages/PaymentDetailsPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const AITutorPage = lazy(() => import('./pages/AITutorPage'));
+
+const LandingPageRoute = () => (
+  <Suspense fallback={<main className="route-loading-shell" role="status" aria-live="polite" aria-label="Loading"><LoadingIndicator /></main>}>
+    <LandingPage />
+  </Suspense>
+);
 
 const RootRouteError = ({ error, info }: ErrorComponentProps) => {
   useEffect(() => {
@@ -43,12 +52,39 @@ const RootRouteError = ({ error, info }: ErrorComponentProps) => {
   );
 };
 
+const RoutePageReady = ({ onReady }: { onReady: () => void }) => {
+  useEffect(() => {
+    onReady();
+  }, [onReady]);
+  return null;
+};
+
 const withRouteLoading = (Page: ComponentType) => function LazyRoutePage() {
+  const { clearRouteLoaderSkip } = useRouteLoading();
+
   return (
-    <Suspense fallback={<main className="route-loading-shell"><p role="status">Loading your study space…</p></main>}>
+    <Suspense fallback={<main className="route-loading-shell" role="status" aria-live="polite" aria-label="Loading"><LoadingIndicator /></main>}>
       <Page />
+      <RoutePageReady onReady={clearRouteLoaderSkip} />
     </Suspense>
   );
+};
+
+const AuthRoutePage = () => {
+  const { user, loading } = useAuth();
+
+  useEffect(() => {
+    if (loading || !user) return;
+
+    const requested = new URLSearchParams(window.location.search).get('redirect');
+    window.location.replace(safeAuthRedirect(requested, window.location.origin));
+  }, [loading, user]);
+
+  if (loading || user) {
+    return <main className="route-loading-shell" role="status" aria-live="polite" aria-label="Loading"><LoadingIndicator /></main>;
+  }
+
+  return <AuthPage />;
 };
 
 const RoutedContent = () => {
@@ -56,10 +92,18 @@ const RoutedContent = () => {
   const { user, loading } = useAuth();
   const { theme } = useTheme();
   const accessNoticeShownFor = useRef<string | null>(null);
+  const [shouldSkipRouteLoader, setShouldSkipRouteLoader] = useState(false);
+  const skipNextRouteLoader = useCallback(() => setShouldSkipRouteLoader(true), []);
+  const clearRouteLoaderSkip = useCallback(() => setShouldSkipRouteLoader(false), []);
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = pathname === '/' ? 'light' : theme;
-  }, [pathname, theme]);
+    const authenticated = !loading && Boolean(user);
+    document.documentElement.dataset.theme = loading || !authenticated ? 'light' : theme;
+  }, [loading, pathname, theme, user]);
+
+  useEffect(() => {
+    if (pathname === '/') clearRouteLoaderSkip();
+  }, [clearRouteLoaderSkip, pathname]);
 
   useEffect(() => {
     if (loading || !user || user.user_metadata?.onboarding_completed !== false || pathname === '/auth') return;
@@ -81,10 +125,12 @@ const RoutedContent = () => {
   }, [loading, pathname, user]);
 
   return (
-    <>
-      {pathname !== '/' && pathname !== '/auth' && <AppNavigation pathname={pathname} />}
-      <Outlet />
-    </>
+    <RouteLoadingContext.Provider value={{ shouldSkipRouteLoader, skipNextRouteLoader, clearRouteLoaderSkip }}>
+      <>
+        {pathname !== '/' && pathname !== '/auth' && pathname !== '/payment' && <AppNavigation pathname={pathname} />}
+        <Outlet />
+      </>
+    </RouteLoadingContext.Provider>
   );
 };
 
@@ -123,7 +169,7 @@ const protectedRoute = createRoute({
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: withRouteLoading(LandingPage),
+  component: LandingPageRoute,
 });
 
 const dashboardRoute = createRoute({
@@ -150,6 +196,9 @@ const settingsRoute = createRoute({
 const aiTutorRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/ai-tutor',
+  validateSearch: (search) => ({
+    prompt: typeof search.prompt === 'string' ? search.prompt : undefined,
+  }),
   component: withRouteLoading(AITutorPage),
 });
 
@@ -164,8 +213,9 @@ const authRoute = createRoute({
   path: '/auth',
   validateSearch: (search) => ({
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+    mode: search.mode === 'signup' || search.mode === 'forgot' ? search.mode : undefined,
   }),
-  component: withRouteLoading(AuthPage),
+  component: withRouteLoading(AuthRoutePage),
 });
 
 const resetPasswordRoute = createRoute({

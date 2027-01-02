@@ -14,12 +14,15 @@ export async function generateTutorResponse(conversation: TutorTurn[]): Promise<
   return result.response;
 }
 
-export interface IncorrectAnswerForAnalysis {
+export interface QuestionAnswerForAnalysis {
   question: string;
   correctAnswer: string;
   studentAnswer: string;
   explanation: string;
 }
+
+/** Kept as an alias for existing callers that only have incorrect answers. */
+export type IncorrectAnswerForAnalysis = QuestionAnswerForAnalysis;
 
 export function generateQuizQuestionsFromPdf(pdfContent: string, numQuestions: number): Promise<Partial<Question>[]> {
   return authApi('/api/quiz/ai', {
@@ -35,10 +38,10 @@ export function generateQuizQuestionsFromTopic(topic: Topic, numQuestions: numbe
   });
 }
 
-export function analyzeQuizResults(incorrectAnswers: IncorrectAnswerForAnalysis[]): Promise<Analysis> {
+export function analyzeQuizResults(answers: QuestionAnswerForAnalysis[]): Promise<Analysis> {
   return authApi('/api/quiz/ai', {
     method: 'POST',
-    body: JSON.stringify({ action: 'analysis', incorrectAnswers }),
+    body: JSON.stringify({ action: 'analysis', answers }),
   });
 }
 

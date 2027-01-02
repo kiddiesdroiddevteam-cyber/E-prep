@@ -31,7 +31,7 @@ async function requestBody(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 1_000_000) throw new Error('Request body is too large');
+    if (size > 1_200_000) throw new Error('Request body is too large');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -89,6 +89,7 @@ httpServer.listen(localDevPort, localDevHost, () => {
   const missingQuizNames = ['SUPABASE_SERVICE_ROLE_KEY', 'PAST_QUESTIONS_API_TOKEN']
     .filter(name => !process.env[name]);
   if (missingQuizNames.length) console.warn(`Quiz subjects cannot load until .env.local includes: ${missingQuizNames.join(', ')}`);
+  if (!process.env.GEMINI_API_KEY) console.warn('AI study tools cannot load until .env.local includes: GEMINI_API_KEY');
 });
 
 httpServer.on('error', async (error) => {

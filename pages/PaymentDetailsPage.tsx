@@ -62,7 +62,7 @@ const PaymentDetailsPage = () => {
                 {examLogos.map(logo => logo && <ExamLogo key={logo.id} exam={logo} className="exam-logo--compact rounded-xl border-2 border-white bg-[#F4F7FC]" />)}
               </div>
               <div>
-              <h2 className="text-[21px] font-semibold tracking-[-.02em] text-[#172947]">{PLAN_LABELS[plan!]} past questions</h2>
+                <h2 className="text-[21px] font-semibold tracking-[-.02em] text-[#172947]">{PLAN_LABELS[plan!]} past questions</h2>
                 <p className="mt-1 text-[15px] text-slate-500">{period === 'monthly' ? 'One month' : 'One year'} of access</p>
               </div>
             </div>

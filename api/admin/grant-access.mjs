@@ -6,7 +6,7 @@ const BILLING_PERIODS = new Set(['monthly', 'yearly']);
 
 async function checkAdmin(request) {
   const user = await authenticatedUser(request);
-  if (!user) return { response: json({ error: 'Sign in to continue.' }, 401) };
+  if (!user) return { response: json({ error: 'Log in to continue.' }, 401) };
 
   const admin = supabaseAdmin();
   const { data: isAdmin, error } = await admin.rpc('has_role', {

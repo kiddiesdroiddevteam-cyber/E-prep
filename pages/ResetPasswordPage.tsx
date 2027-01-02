@@ -42,10 +42,10 @@ const ResetPasswordPage: React.FC = () => {
     <div className="ui-page study-main flex items-center justify-center p-4 sm:p-8">
       <Card className="w-full max-w-lg space-y-5 rounded-2xl p-6 sm:p-8">
         <div><h1 className="text-[30px] font-semibold leading-tight tracking-[-.03em]">Set a new password</h1><p className="mt-2 text-[16px] leading-6 text-[#60718B]">Choose a password you can remember and keep private.</p></div>
-        {loading ? <p>Checking your reset link…</p> : !user ? (
+        {loading ? <p role="status" className="text-[#60718B]">Checking your reset link…</p> : !user ? (
           <div className="space-y-4">
-            <p>This reset link is invalid or has expired. Request a new link from the sign-in page.</p>
-            <Button type="button" onClick={() => navigate({ to: '/auth' })}>Go to sign in</Button>
+            <p>This reset link is invalid or has expired. Enter your email to request a new one.</p>
+            <Button type="button" onClick={() => navigate({ to: '/auth', search: { mode: 'forgot' } })}>Request a new reset link</Button>
           </div>
         ) : (
           <form noValidate onSubmit={handleSubmit} className="space-y-5">

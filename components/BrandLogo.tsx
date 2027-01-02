@@ -12,7 +12,7 @@ const BrandLogo = ({ className = '', style }: BrandLogoProps) => (
     role="img"
     aria-label="iWanPass"
   >
-    <span className="font-extrabold italic leading-none tracking-[-.045em] text-[#0400FF]" style={{ fontSize: 'clamp(25px, 2.2vw, 32px)' }}>iWanPass</span>
+    <span className="font-extrabold italic leading-none tracking-[-.045em] text-[var(--iw-brand)]" style={{ fontSize: 'clamp(25px, 2.2vw, 32px)' }}>iWanPass</span>
   </span>
 );
 

@@ -4,12 +4,14 @@ import type { Database } from './types';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const authStorageKeys = new Set<string>();
 
 type SessionPersistence = 'session' | 'persistent';
 let sessionPersistence: SessionPersistence = 'session';
 
 const authStorage = {
   getItem(key: string) {
+    authStorageKeys.add(key);
     const temporaryValue = window.sessionStorage.getItem(key);
     if (temporaryValue !== null) {
       sessionPersistence = 'session';
@@ -21,15 +23,21 @@ const authStorage = {
     return persistentValue;
   },
   setItem(key: string, value: string) {
+    authStorageKeys.add(key);
     const destination = sessionPersistence === 'persistent' ? window.localStorage : window.sessionStorage;
     const other = sessionPersistence === 'persistent' ? window.sessionStorage : window.localStorage;
     other.removeItem(key);
     destination.setItem(key, value);
   },
   removeItem(key: string) {
+    authStorageKeys.add(key);
     window.sessionStorage.removeItem(key);
     window.localStorage.removeItem(key);
   },
+};
+
+export const clearStoredAuthSession = () => {
+  for (const key of authStorageKeys) authStorage.removeItem(key);
 };
 
 export const setSessionPersistence = (rememberMe: boolean) => {
