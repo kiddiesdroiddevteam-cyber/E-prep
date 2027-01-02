@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
@@ -7,6 +7,7 @@ import { generateTutorResponse, type TutorTurn } from '@/services/geminiService'
 import { useAuth } from '@/contexts/AuthContext';
 import { getBillingAccess, type BillingAccess } from '@/services/billingService';
 import MathText from '@/components/MathText';
+import LoadingIndicator from '@/components/ui/LoadingIndicator';
 
 type TutorMessage = TutorTurn & {
   id: string;
@@ -22,14 +23,15 @@ const suggestions = [
 
 const AITutorPage = () => {
   const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const { prompt: initialPrompt } = useSearch({ strict: false }) as { prompt?: string };
   const [billingAccess, setBillingAccess] = useState<BillingAccess | null>(null);
-  const [accessLoading, setAccessLoading] = useState(true);
   const [accessError, setAccessError] = useState(false);
-  const [accessRetry, setAccessRetry] = useState(0);
   const [messages, setMessages] = useState<TutorMessage[]>([]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const handledPromptRef = useRef<string | null>(null);
 
   useEffect(() => {
     const originalTitle = document.title;
@@ -44,29 +46,41 @@ const AITutorPage = () => {
   }, []);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      setAccessLoading(false);
-      return;
-    }
-
-    let active = true;
-    setAccessLoading(true);
-    setAccessError(false);
-    getBillingAccess(user.id, user.created_at)
-      .then(access => { if (active) setBillingAccess(access); })
-      .catch(() => { if (active) setAccessError(true); })
-      .finally(() => { if (active) setAccessLoading(false); });
-    return () => { active = false; };
-  }, [authLoading, user?.id, user?.created_at, accessRetry]);
-
-  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, isSending]);
 
   const sendMessage = async (value: string) => {
     const content = value.trim();
     if (!content || isSending) return;
+
+    setIsSending(true);
+    setAccessError(false);
+
+    let access = billingAccess;
+    if (!access) {
+      if (!user) {
+        setInput(content);
+        setAccessError(true);
+        setIsSending(false);
+        return;
+      }
+
+      try {
+        access = await getBillingAccess(user.id, user.created_at);
+        setBillingAccess(access);
+      } catch {
+        setInput(content);
+        setAccessError(true);
+        setIsSending(false);
+        return;
+      }
+    }
+
+    if (!access.paidActive) {
+      setInput(content);
+      setIsSending(false);
+      return;
+    }
 
     const userMessage: TutorMessage = {
       id: `user-${Date.now()}`,
@@ -82,7 +96,6 @@ const AITutorPage = () => {
     const conversation = [...messages, userMessage];
     setMessages([...conversation, pendingMessage]);
     setInput('');
-    setIsSending(true);
 
     try {
       const response = await generateTutorResponse(conversation.map(({ role, content: turnContent }) => ({
@@ -114,41 +127,41 @@ const AITutorPage = () => {
     }
   };
 
+  useEffect(() => {
+    if (!initialPrompt || authLoading || handledPromptRef.current === initialPrompt) return;
+    handledPromptRef.current = initialPrompt;
+    setInput(initialPrompt);
+    void sendMessage(initialPrompt);
+    void navigate({ to: '/ai-tutor', search: { prompt: undefined }, replace: true });
+  }, [authLoading, initialPrompt, navigate, sendMessage]);
+
   const startNewChat = () => {
     if (!isSending) setMessages([]);
   };
 
-  if (authLoading || accessLoading) {
-    return (
-      <div className="ui-page">
-        <main className="study-main ai-tutor-main min-h-screen">
-          <div className="mx-auto max-w-[720px]">
-            <section role="status" className="ui-panel rounded-2xl p-6 text-[16px] text-slate-600">
-              Checking your AI Tutor access…
-            </section>
-          </div>
-        </main>
-      </div>
-    );
+  if (authLoading) {
+    return <main className="route-loading-shell" role="status" aria-live="polite" aria-label="Loading AI Tutor"><LoadingIndicator /></main>;
   }
 
   if (accessError) {
     return (
       <div className="ui-page">
         <main className="study-main ai-tutor-main min-h-screen">
-          <div className="mx-auto max-w-[720px]">
-            <section className="ui-panel rounded-2xl p-6 sm:p-8">
-              <h1 className="text-[28px] font-semibold text-[#172947]">We couldn’t check your access</h1>
-              <p className="mt-2 text-[16px] leading-6 text-slate-600">Try again to check whether your paid exam plan includes the AI Tutor.</p>
-              <div className="mt-5 flex flex-wrap gap-3">
+          <div className="ai-tutor-state-layout">
+            <section className="ui-panel ai-tutor-access-card">
+              <span className="ai-tutor-state-icon ai-tutor-state-icon--error"><LockOutlinedIcon aria-hidden="true" /></span>
+              <h1>We couldn’t check your access</h1>
+              <p>Try again to check whether your paid exam plan includes the AI Tutor.</p>
+              <div className="ai-tutor-state-actions">
                 <button
                   type="button"
-                  onClick={() => { setAccessLoading(true); setAccessRetry(value => value + 1); }}
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#2E69BF] px-5 text-[15px] font-bold text-white transition hover:bg-[#1E4E90]"
+                  onClick={() => { if (input.trim()) void sendMessage(input); }}
+                  disabled={!input.trim() || isSending}
+                  className="ai-tutor-action-button"
                 >
-                  Check again
+                  {isSending ? <><LoadingIndicator size="24" color="currentColor" /> Checking…</> : 'Check again'}
                 </button>
-                <Link to="/subscription" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#D6E1EF] px-5 text-[15px] font-semibold text-[#172947] transition hover:bg-[#F4F7FC]">
+                <Link to="/subscription" className="ai-tutor-secondary-button">
                   View exam plans
                 </Link>
               </div>
@@ -159,23 +172,21 @@ const AITutorPage = () => {
     );
   }
 
-  if (!billingAccess?.paidActive) {
+  if (billingAccess && !billingAccess.paidActive) {
     return (
       <div className="ui-page">
         <main className="study-main ai-tutor-main min-h-screen">
-          <div className="mx-auto max-w-[720px]">
-            <section className="ui-panel rounded-2xl p-6 sm:p-8">
-              <div className="mb-5 grid h-12 w-12 place-items-center rounded-xl bg-[#EAF2FC] text-[#2E69BF]">
-                <LockOutlinedIcon aria-hidden="true" />
-              </div>
-              <h1 className="text-[30px] font-semibold tracking-[-.02em] text-[#172947]">Unlock the AI Tutor</h1>
-              <p className="mt-2 text-[16px] leading-6 text-slate-600">AI Tutor access is included with any active paid exam plan.</p>
+          <div className="ai-tutor-state-layout">
+            <section className="ui-panel ai-tutor-access-card">
+              <span className="ai-tutor-state-icon"><LockOutlinedIcon aria-hidden="true" /></span>
+              <h1>Unlock the AI Tutor</h1>
+              <p>AI Tutor access is included with any active paid exam plan.</p>
               {billingAccess?.trialActive && (
-                <p className="mt-4 rounded-xl border border-[#D9E5F2] bg-[#F4F8FD] p-4 text-[15px] leading-6 text-slate-700">
+                <p className="ai-tutor-trial-note">
                   Your three-day trial includes past questions for every exam, AI-generated quizzes, and PDF quizzes. Choose a paid exam plan to unlock the AI Tutor.
                 </p>
               )}
-              <Link to="/subscription" className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#2E69BF] px-5 text-[15px] font-bold text-white transition hover:bg-[#1E4E90] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7CCE8]">
+              <Link to="/subscription" className="ai-tutor-action-button ai-tutor-plan-link">
                 View exam plans
               </Link>
             </section>
@@ -190,9 +201,7 @@ const AITutorPage = () => {
       <main className="study-main ai-tutor-main min-h-screen">
         <div className="ai-tutor-layout">
           <header className="ai-tutor-heading">
-            <div>
-              <h1>AI tutor</h1>
-            </div>
+            <h1>AI tutor</h1>
             <button
               type="button"
               onClick={startNewChat}
@@ -238,7 +247,7 @@ const AITutorPage = () => {
                           {message.role === 'user' ? 'You' : 'iWanPass tutor'}
                         </p>
                         {message.pending ? (
-                          <p className="ai-tutor-message-content is-pending">Thinking through this…</p>
+                          <p className="ai-tutor-message-content is-pending"><span>Thinking through this…</span></p>
                         ) : (
                           <p className="ai-tutor-message-content"><MathText>{message.content}</MathText></p>
                         )}
@@ -268,13 +277,12 @@ const AITutorPage = () => {
                   aria-label="Send question"
                   className="ai-tutor-send"
                 >
-                  <SendRoundedIcon sx={{ fontSize: 19 }} />
+                  {isSending ? <LoadingIndicator size="26" color="currentColor" /> : <SendRoundedIcon sx={{ fontSize: 19 }} />}
                 </button>
               </div>
               <p className="ai-tutor-composer-hint">Press Enter to send · Shift + Enter for a new line</p>
             </form>
           </section>
-          <p className="ai-tutor-footnote">Use the tutor to support your study; check important facts against your course materials.</p>
         </div>
       </main>
     </div>

@@ -10,7 +10,7 @@
     <meta property="og:description" content="Practise past questions, build quizzes and get clear explanations from the iWanPass AI tutor." />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/png" href="/favicon.png?v=vector1-transparent" />
-    <link rel="preload" href="/fonts/dm-sans-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/roboto-flex-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/kodchasan-latin-700.woff2" as="font" type="font/woff2" crossorigin>
     <script>
       (() => {
@@ -20,9 +20,9 @@
           const theme = savedTheme === 'dark' || savedTheme === 'light'
             ? savedTheme
             : prefersDark ? 'dark' : 'light';
-          document.documentElement.dataset.theme = window.location.pathname === '/' ? 'light' : theme;
+          document.documentElement.dataset.theme = theme;
         } catch {
-          document.documentElement.dataset.theme = 'light';
+          document.documentElement.dataset.theme = window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light';
         }
       })();
     </script>

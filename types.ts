@@ -1,6 +1,7 @@
 
 export enum QuizMode {
   PAST_QUESTIONS = 'Past Questions',
+  WEAKNESS_DRILL = 'Weakness Drill',
   AI_GENERATED = 'AI-Generated',
   PDF_UPLOAD = "Upload"
 }
@@ -35,6 +36,9 @@ export interface QuizSettings {
   id?: string;
   mode: QuizMode;
   numQuestions: number;
+  sessionKind?: 'practice' | 'mock';
+  durationSeconds?: number;
+  selectedSubjects?: string[];
   examType?: string;
   examSubject?: string;
   examYear?: string;
@@ -55,10 +59,13 @@ export interface UserAnswer {
 }
 
 export interface QuizResult {
+  quizId?: string;
   score: number;
   answers: UserAnswer[];
   topicPerformance: { topicName: string; correct: number; total: number }[];
   recommendations?: StudyRecommendation[];
+  aiAnalysis?: Analysis;
+  studyRecommendations?: Recommendation;
 }
 
 export interface Quiz {
@@ -81,7 +88,7 @@ export interface StudyRecommendation {
 }
 
 export interface Recommendation {
-  videos: { title: string; url: string; }[];
+  videos: { title: string; url: string; thumbnailUrl?: string; }[];
   books: { title: string; author: string; }[];
 }
 

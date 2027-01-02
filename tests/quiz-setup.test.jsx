@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import QuizSetup from '../components/quiz/QuizSetup';
 
@@ -14,77 +14,134 @@ vi.mock('../services/apiService', () => ({
   fetchTopics: async () => [],
 }));
 vi.mock('../services/authApi', () => ({ authApi }));
-vi.mock('../components/Sidebar', () => ({ default: () => null }));
-vi.mock('../components/FadeInFromBottom', () => ({ FadeInFromBottom: ({ children }) => <div>{children}</div> }));
+
+const catalog = [
+  { examType: 'JAMB', subject: 'English Language', years: [2024] },
+  { examType: 'JAMB', subject: 'Mathematics', years: [2024] },
+  { examType: 'JAMB', subject: 'Physics', years: [2024] },
+  { examType: 'JAMB', subject: 'Chemistry', years: [2024] },
+  { examType: 'JAMB', subject: 'Biology', years: [2024] },
+  { examType: 'WAEC', subject: 'English Language', years: [2024] },
+  { examType: 'WAEC', subject: 'Mathematics', years: [2024] },
+  { examType: 'NECO', subject: 'Mathematics', years: [2024] },
+  { examType: 'Common Entrance', subject: 'Mathematics', years: [2024] },
+  { examType: 'Junior WAEC', subject: 'Mathematics', years: [2024] },
+];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fetchQuizData.mockImplementation(async setQuizData => setQuizData(catalog));
   authApi.mockResolvedValue({
-    membership: { active: true, paidActive: true, trialActive: false, trialEligible: false, trialEndsAt: null },
-    starterSubjects: {},
+    membership: {
+      active: true,
+      paidActive: true,
+      trialActive: false,
+      trialEligible: false,
+      trialEndsAt: null,
+      activeExams: { 'common-entrance': 'paid', 'junior-waec': 'paid', jamb: 'paid', waec: 'paid', neco: 'paid' },
+    },
   });
 });
 afterEach(cleanup);
 
-test('five exam choices appear immediately, then use catalog subjects and years', async () => {
-  let resolveCatalog;
-  fetchQuizData.mockImplementation((setQuizData) => new Promise((resolve) => {
-    resolveCatalog = (items) => { setQuizData(items); resolve(); };
-  }));
-  const onStartQuiz = vi.fn();
+const chooseQuizOption = async (user, label, value) => {
+  await user.click(screen.getByRole('combobox', { name: label }));
+  await user.click(await screen.findByRole('option', { name: value }));
+};
+
+const chooseExamSubjectAndYear = async (user, examName, subjectName) => {
+  await chooseQuizOption(user, 'Exam', examName);
+  await chooseQuizOption(user, 'Subject', subjectName);
+  await chooseQuizOption(user, 'Year', '2024');
+};
+
+test('practice lets students set a custom time limit', async () => {
   const user = userEvent.setup();
+  const onStartQuiz = vi.fn();
   render(<QuizSetup onStartQuiz={onStartQuiz} />);
 
-  const exam = screen.getByLabelText('2. Choose an Exam Type');
-  expect(Array.from(exam.options, (option) => option.textContent)).toEqual([
-    'Select Exam Type', 'JAMB', 'WAEC', 'Common Entrance', 'Junior WAEC', 'NECO',
-  ]);
-  expect(screen.getByText('Loading subjects and years...')).toBeTruthy();
-  await user.selectOptions(exam, 'Junior WAEC');
+  await chooseExamSubjectAndYear(user, 'WAEC', 'Mathematics');
+  await user.clear(screen.getByLabelText('Time limit'));
+  await user.type(screen.getByLabelText('Time limit'), '25');
+  await user.click(screen.getAllByRole('button', { name: 'Start practice' })[0]);
 
-  resolveCatalog([
-    { examType: ' ', subject: 'Bogus', years: [2024] },
-    { examType: 'JAMB', subject: 'JAMB Subject', years: [2024] },
-    { examType: 'WAEC', subject: 'WAEC Subject', years: [2024] },
-    { examType: 'Common Entrance', subject: 'Common Entrance Subject', years: [2] },
-    { examType: 'junior waec', subject: 'Junior WAEC Subject', years: [2] },
-    { examType: 'NECO', subject: 'NECO Subject', years: [2024] },
-  ]);
-  await waitFor(() => expect(screen.getByRole('option', { name: 'Junior WAEC Subject' })).toBeTruthy());
-  expect(Array.from(exam.options, (option) => option.textContent)).toHaveLength(6);
-
-  for (const [name, subject, year, upstreamName] of [
-    ['JAMB', 'JAMB Subject', '2024', 'JAMB'],
-    ['WAEC', 'WAEC Subject', '2024', 'WAEC'],
-    ['Common Entrance', 'Common Entrance Subject', '2', 'Common Entrance'],
-    ['Junior WAEC', 'Junior WAEC Subject', '2', 'junior waec'],
-    ['NECO', 'NECO Subject', '2024', 'NECO'],
-  ]) {
-    await user.selectOptions(exam, name);
-    await user.selectOptions(screen.getByLabelText('3. Choose a Subject'), subject);
-    await user.selectOptions(screen.getByLabelText(/4. Choose a (Year|Sample)/), year);
-    await user.click(screen.getByRole('button', { name: 'Start Quiz' }));
-    expect(onStartQuiz).toHaveBeenLastCalledWith(expect.objectContaining({
-      selectedExamType: upstreamName,
-      selectedSubject: subject,
-      selectedYear: year,
-    }));
-  }
+  expect(onStartQuiz).toHaveBeenCalledWith(expect.objectContaining({
+    selectedExamType: 'WAEC',
+    selectedSubject: 'Mathematics',
+    selectedYear: '2024',
+    numQuestions: 10,
+    durationSeconds: 25 * 60,
+  }));
 });
 
-test('catalog failure is identified and subjects can be retried', async () => {
-  fetchQuizData
-    .mockRejectedValueOnce(new Error('Service is unavailable. Please try again later.'))
-    .mockImplementationOnce(async (setQuizData) => {
-      setQuizData([{ examType: 'JAMB', subject: 'Mathematics', years: [2024] }]);
-    });
+test('non-JAMB exam types offer a fixed 30-question, 30-minute subject mock', async () => {
+  const user = userEvent.setup();
+  const onStartQuiz = vi.fn();
+  render(<QuizSetup onStartQuiz={onStartQuiz} />);
+
+  await chooseExamSubjectAndYear(user, 'WAEC', 'Mathematics');
+  await user.click(screen.getByRole('button', { name: /Subject mock/ }));
+  await chooseQuizOption(user, 'Year', '2024');
+
+  expect(screen.getByText('30 minutes')).toBeTruthy();
+  expect(screen.getByText('30', { selector: 'dd' })).toBeTruthy();
+  await user.click(screen.getAllByRole('button', { name: 'Start subject mock' })[0]);
+
+  expect(onStartQuiz).toHaveBeenCalledWith(expect.objectContaining({
+    selectedExamType: 'WAEC',
+    selectedSubject: 'Mathematics',
+    selectedSubjects: ['Mathematics'],
+    selectedYear: '2024',
+    sessionKind: 'mock',
+    numQuestions: 30,
+    durationSeconds: 30 * 60,
+  }));
+});
+
+test('every catalog exam type offers both practice and mock session choices', async () => {
   const user = userEvent.setup();
   render(<QuizSetup onStartQuiz={vi.fn()} />);
 
-  await user.selectOptions(screen.getByLabelText('2. Choose an Exam Type'), 'JAMB');
-  expect(await screen.findByText(/Could not load subjects and years:/)).toBeTruthy();
-  expect(screen.getByLabelText('3. Choose a Subject').disabled).toBe(true);
-  await user.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByRole('option', { name: 'Mathematics' })).toBeTruthy();
-  expect(screen.getByLabelText('3. Choose a Subject').disabled).toBe(false);
+  await chooseQuizOption(user, 'Exam', 'JAMB');
+  for (const examName of ['JAMB', 'WAEC', 'Common Entrance', 'Junior WAEC', 'NECO']) {
+    if (examName !== 'JAMB') await chooseQuizOption(user, 'Exam', examName);
+    expect(screen.getByRole('button', { name: /^Practice/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Full JAMB mock|Subject mock/ })).toBeTruthy();
+  }
+});
+
+test('JAMB keeps the English plus three subject full mock and fixed two-hour timer', async () => {
+  const user = userEvent.setup();
+  const onStartQuiz = vi.fn();
+  render(<QuizSetup onStartQuiz={onStartQuiz} />);
+
+  await chooseQuizOption(user, 'Exam', 'JAMB');
+  await user.click(screen.getByRole('button', { name: /Full JAMB mock/ }));
+  await chooseQuizOption(user, 'Other subject 1', 'Mathematics');
+  await chooseQuizOption(user, 'Other subject 2', 'Physics');
+  await chooseQuizOption(user, 'Other subject 3', 'Chemistry');
+  await chooseQuizOption(user, 'Exam year', '2024');
+  await user.click(screen.getAllByRole('button', { name: 'Start full mock' })[0]);
+
+  expect(onStartQuiz).toHaveBeenCalledWith(expect.objectContaining({
+    selectedExamType: 'JAMB',
+    selectedSubjects: ['English Language', 'Mathematics', 'Physics', 'Chemistry'],
+    selectedYear: '2024',
+    sessionKind: 'mock',
+    numQuestions: 180,
+    durationSeconds: 120 * 60,
+  }));
+});
+
+test('catalog loading errors can be retried', async () => {
+  fetchQuizData
+    .mockRejectedValueOnce(new Error('Service is unavailable. Please try again later.'))
+    .mockImplementationOnce(async setQuizData => setQuizData([{ examType: 'WAEC', subject: 'Mathematics', years: [2024] }]));
+  const user = userEvent.setup();
+  render(<QuizSetup onStartQuiz={vi.fn()} />);
+
+  expect(await screen.findByText('Service is unavailable. Please try again later.')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Try again' }));
+  await user.click(await screen.findByRole('combobox', { name: 'Exam' }));
+  expect(await screen.findByRole('option', { name: 'WAEC' })).toBeTruthy();
 });

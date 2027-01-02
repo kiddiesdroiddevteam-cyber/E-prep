@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { motion, MotionConfig } from 'framer-motion';
-import SiteHeader from '@/components/SiteHeader';
-import BrandLogo from '@/components/BrandLogo';
+import AppNavigation from '@/components/AppNavigation';
 import { ExamMark } from '@/components/ExamLogo';
 import FunctionsOutlinedIcon from '@mui/icons-material/FunctionsOutlined';
 import TranslateOutlinedIcon from '@mui/icons-material/TranslateOutlined';
@@ -14,11 +13,11 @@ import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import CalculateOutlinedIcon from '@mui/icons-material/CalculateOutlined';
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 
-// Storyset Pana illustrations downloaded and stored locally for reliable rendering.
+// Locally bundled photographs keep this section free of third-party image requests.
 const entryPoints = [
-  { art: '/study-exams-storyset.svg', label: 'Past questions', detail: 'Choose an exam, subject, and year.', tone: 'questions' },
-  { art: '/study-online-test-storyset.svg', label: 'Build a practice quiz', detail: 'Make questions from a topic or PDF.', tone: 'quiz' },
-  { art: '/study-online-learning-storyset.svg', label: 'Study with a tutor', detail: 'Ask about a topic you are working on.', tone: 'tutor' },
+  { art: '/learning-past-questions.webp', label: 'Past questions', detail: 'Choose an exam, subject, and year.', tone: 'questions' },
+  { art: '/learning-practice-quiz.webp', label: 'Build a practice quiz', detail: 'Make questions from a topic or PDF.', tone: 'quiz' },
+  { art: '/learning-digital-tutor.webp', label: 'Ask the AI tutor', detail: 'Get help with a topic you are working on.', tone: 'tutor' },
 ];
 
 const steps = [
@@ -72,9 +71,17 @@ const LandingPage = () => (
   <MotionConfig reducedMotion="user">
   <main className="learning-canvas">
     <div className="learning-document">
-      <SiteHeader actionTo="/auth" />
+      <AppNavigation pathname="/" />
 
       <section className="learning-hero">
+        <span className="learning-hero-shape learning-hero-shape--soft-blob" aria-hidden="true" />
+        <span className="learning-hero-shape learning-hero-shape--orbit" aria-hidden="true" />
+        <span className="learning-hero-shape learning-hero-shape--petal" aria-hidden="true" />
+        <span className="learning-hero-shape learning-hero-shape--zigzag" aria-hidden="true">
+          <svg viewBox="0 0 200 60" focusable="false">
+            <path d="M10 42 27 24 43 44 60 20 77 42 94 17 111 39 128 17 145 37 162 20 178 39 192 23" />
+          </svg>
+        </span>
         <div className="learning-hero-inner">
           <div className="learning-hero-copy">
             <h1 className="learning-display learning-title">Exam prep,<br />made <span className="accent">clearer.</span></h1>
@@ -88,15 +95,38 @@ const LandingPage = () => (
             <span className="learning-hero-photo">
               <img src={landingPhotos.examRoom} alt="A Black schoolgirl in uniform writes at her desk beside a stack of schoolbooks." fetchPriority="high" loading="eager" decoding="async" />
             </span>
-            <span className="learning-photo-spark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z" /></svg></span>
           </figure>
+        </div>
+      </section>
+
+      <section id="study-options" className="learning-options" aria-labelledby="study-options-title">
+        <div className="learning-section-inner">
+          <div className="learning-section-heading">
+            <h2 id="study-options-title" className="learning-display learning-section-title">Choose how you want to practise.</h2>
+          </div>
+          <div className="learning-card-grid">
+            {entryPoints.map(item => (
+              <Link to="/auth" key={item.label} className="learning-card">
+                <span className={`learning-card-art learning-card-art--${item.tone}`}>
+                  <img src={item.art} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+                </span>
+                <span className="learning-card-body">
+                  <span className="learning-card-text">
+                    <span className="learning-card-title">{item.label}</span>
+                    <span className="learning-card-detail">{item.detail}</span>
+                  </span>
+                  <span className="learning-card-arrow"><ArrowUpRight /></span>
+                </span>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
       <section id="exams" className="learning-exams-band" aria-labelledby="exam-options-title">
         <div className="learning-section-inner learning-exams-inner">
-          <h2 id="exam-options-title" className="learning-display learning-exams-heading">Top Examinations</h2>
-          <p className="learning-exams-subtitle">Prepare confidently for top examinations including</p>
+          <h2 id="exam-options-title" className="learning-display learning-exams-heading">Exams to prepare for</h2>
+          <p className="learning-exams-subtitle">Explore the exam pathways available on iWanPass, with more on the way.</p>
           <motion.div
             className="learning-exam-grid"
             variants={revealList}
@@ -113,34 +143,37 @@ const LandingPage = () => (
         </div>
       </section>
 
-      <section id="study-options" className="learning-options" aria-labelledby="study-options-title">
-        <div className="learning-section-inner">
-          <div className="learning-section-heading">
-            <h2 id="study-options-title" className="learning-display learning-section-title">A few good ways to learn.</h2>
+      <section className="learning-quiz-preview" aria-labelledby="learning-quiz-preview-title">
+        <div className="learning-section-inner learning-quiz-preview-inner">
+          <div className="learning-quiz-preview-copy">
+            <h2 id="learning-quiz-preview-title" className="learning-display learning-section-title">Set up your practice in moments.</h2>
+            <p>Choose an exam and subjects, then begin a focused session.</p>
           </div>
-          <div className="learning-card-grid">
-            {entryPoints.map(item => (
-              <Link to="/auth" key={item.label} className="learning-card">
-                <span className={`learning-card-art learning-card-art--${item.tone}`}>
-                  <img src={item.art} alt="" aria-hidden="true" loading="lazy" />
+          <div className="learning-quiz-preview-stage" aria-label="JAMB Mock Exam setup on desktop and mobile">
+            <figure className="learning-quiz-preview-desktop">
+              <span className="learning-device-frame learning-device-frame--laptop">
+                <span className="learning-device-screen learning-device-screen--laptop">
+                  <img className="learning-device-screen-image" src="/landing-jamb-mock-desktop.png" alt="Desktop JAMB Mock Exam setup with English Language, Mathematics, Biology, and Chemistry selected, ready for 180 questions in 120 minutes." loading="lazy" decoding="async" />
                 </span>
-                <span className="learning-card-body">
-                  <span className="learning-card-text">
-                    <span className="learning-card-title">{item.label}</span>
-                    <span className="learning-card-detail">{item.detail}</span>
-                  </span>
-                  <span className="learning-card-arrow"><ArrowUpRight /></span>
+                <img className="learning-device-shell" src="/landing-laptop-device-frame.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+              </span>
+            </figure>
+            <figure className="learning-quiz-preview-mobile">
+              <span className="learning-device-frame learning-device-frame--phone">
+                <span className="learning-device-screen learning-device-screen--phone">
+                  <img className="learning-device-screen-image" src="/landing-jamb-mock-mobile.png" alt="Mobile view of the same JAMB Mock Exam setup, with English Language, Mathematics, Biology, and Chemistry selected." loading="lazy" decoding="async" />
                 </span>
-              </Link>
-            ))}
+                <img className="learning-device-shell" src="/landing-phone-device-frame.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+              </span>
+            </figure>
           </div>
         </div>
       </section>
 
       <section id="subjects" className="learning-subjects" aria-labelledby="subjects-title">
         <div className="learning-section-inner">
-          <h2 id="subjects-title" className="learning-display learning-subjects-title">Subject Collection</h2>
-          <p className="learning-subjects-subtitle">Find focused practice across the subjects you are studying.</p>
+          <h2 id="subjects-title" className="learning-display learning-subjects-title">Practise across subjects</h2>
+          <p className="learning-subjects-subtitle">Explore Mathematics, English, sciences, humanities, and more.</p>
           <motion.div
             className="learning-subject-grid"
             variants={revealList}
@@ -197,7 +230,10 @@ const LandingPage = () => (
 
       <section className="learning-faq" aria-labelledby="faq-title">
         <div className="learning-section-inner learning-faq-inner">
-          <div><h2 id="faq-title" className="learning-display learning-section-title">Ready when you are.</h2><p>A few things to know before you begin.</p></div>
+          <div>
+            <h2 id="faq-title" className="learning-display learning-section-title">Ready when you are.</h2>
+            <p>A few things to know before you begin.</p>
+          </div>
           <div className="learning-faq-list">
             <details><summary>Which exams can I prepare for?<span className="learning-faq-toggle" aria-hidden="true" /></summary><p>Prepare for Common Entrance, JAMB, WAEC, NECO, and Junior WAEC.</p></details>
             <details><summary>Do I need to know how to use AI tools?<span className="learning-faq-toggle" aria-hidden="true" /></summary><p>No. Choose a topic and ask the tutor a question in everyday language, or use past questions to practise.</p></details>
@@ -213,9 +249,6 @@ const LandingPage = () => (
         </div>
       </section>
 
-      <footer className="learning-footer">
-        <BrandLogo className="h-10 w-[170px]" />
-      </footer>
     </div>
   </main>
   </MotionConfig>

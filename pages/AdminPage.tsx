@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import LoadingIndicator from '@/components/ui/LoadingIndicator';
 import { authApi } from '@/services/authApi';
 import { EXAMS, type BillingPeriod, type PaidExamType } from '@/services/billingService';
 
@@ -64,7 +65,7 @@ const AdminPage = () => {
   };
 
   if (loading || accessStatus === 'checking') {
-    return <div className="ui-page grid min-h-screen place-items-center px-4 text-[15px] text-[#60718B]">Checking administrator access…</div>;
+    return <main className="route-loading-shell" role="status" aria-live="polite" aria-label="Checking administrator access"><LoadingIndicator /></main>;
   }
 
   if (accessStatus === 'error') {
@@ -115,7 +116,7 @@ const AdminPage = () => {
                   <option value="yearly">1 year</option>
                 </select>
               </label>
-              <button type="submit" disabled={submitting || !email.trim()} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#2E69BF] px-5 text-[15px] font-semibold text-white transition hover:bg-[#1E4E90] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7CCE8] disabled:cursor-not-allowed disabled:opacity-55">
+              <button type="submit" disabled={submitting || !email.trim()} aria-busy={submitting} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#2E69BF] px-5 text-[15px] font-semibold text-white transition hover:bg-[#1E4E90] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7CCE8] disabled:cursor-not-allowed disabled:opacity-55">
                 {submitting ? 'Granting…' : 'Grant access'}
               </button>
             </form>

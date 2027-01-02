@@ -3,7 +3,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 
-const { authApi, navigate } = vi.hoisted(() => ({
+const { authApi, navigate, rpc, clearStoredAuthSession, channel } = vi.hoisted(() => ({
   authApi: {
     onAuthStateChange: vi.fn(),
     getSession: vi.fn(),
@@ -14,9 +14,21 @@ const { authApi, navigate } = vi.hoisted(() => ({
     updateUser: vi.fn(),
   },
   navigate: vi.fn(),
+  rpc: vi.fn(),
+  clearStoredAuthSession: vi.fn(),
+  channel: { on: vi.fn(), subscribe: vi.fn() },
 }));
 
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: authApi } }));
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: {
+    auth: authApi,
+    rpc,
+    channel: vi.fn(() => channel),
+    removeChannel: vi.fn(),
+  },
+  clearStoredAuthSession,
+  setSessionPersistence: vi.fn(),
+}));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 
@@ -24,6 +36,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   authApi.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
   authApi.getSession.mockResolvedValue({ data: { session: null } });
+  rpc.mockResolvedValue({ data: true, error: null });
+  channel.on.mockReturnValue(channel);
+  channel.subscribe.mockReturnValue(channel);
   authApi.signUp.mockResolvedValue({ data: { session: null }, error: null });
   authApi.signOut.mockResolvedValue({ error: null });
   authApi.resetPasswordForEmail.mockResolvedValue({ error: null });
@@ -42,13 +57,13 @@ test('registration stores the selected category in Supabase user metadata', asyn
     password: 'long-enough-password',
     options: {
       emailRedirectTo: `${window.location.origin}/auth?redirect=%2Fdashboard`,
-      data: { full_name: 'Ada Student', category: 'Senior_Secondary_School', signup_choice: 'trial' },
+      data: { full_name: 'Ada Student', category: 'Senior_Secondary_School', onboarding_completed: false, signup_choice: 'trial' },
     },
   });
   expect(navigate).not.toHaveBeenCalled();
 });
 
-test('direct paid registration records the choice and returns to plans', async () => {
+test('registration always grants a trial while preserving its requested return page', async () => {
   const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
   await waitFor(() => expect(result.current.loading).toBe(false));
   await act(async () => {
@@ -57,7 +72,7 @@ test('direct paid registration records the choice and returns to plans', async (
   expect(authApi.signUp).toHaveBeenCalledWith(expect.objectContaining({
     options: expect.objectContaining({
       emailRedirectTo: `${window.location.origin}/auth?redirect=%2Fsubscription`,
-      data: expect.objectContaining({ signup_choice: 'paid' }),
+      data: expect.objectContaining({ signup_choice: 'trial' }),
     }),
   }));
 });
@@ -71,26 +86,33 @@ test('password reset email returns to the new-password page', async () => {
   });
 });
 
-test('sign-out navigates only when Supabase confirms it', async () => {
+test('sign-out clears local auth and returns home even when Supabase reports an error', async () => {
   const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
   await waitFor(() => expect(result.current.loading).toBe(false));
   authApi.signOut.mockResolvedValueOnce({ error: { message: 'Network error' } });
   await act(async () => { await result.current.signOut(); });
-  expect(navigate).not.toHaveBeenCalled();
-  await act(async () => { await result.current.signOut(); });
-  expect(navigate).toHaveBeenCalledWith({ to: '/' });
+  expect(result.current.user).toBeNull();
+  expect(authApi.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  expect(clearStoredAuthSession).toHaveBeenCalledTimes(2);
+  expect(rpc).toHaveBeenCalledWith('release_active_app_session');
+  expect(navigate).toHaveBeenCalledWith({ to: '/', replace: true });
 });
 
 test('a stale session lookup cannot replace a newer sign-in event', async () => {
   let resolveInitialSession;
   let authListener;
+  const payload = btoa(JSON.stringify({ session_id: 'active-session' })).replace(/=/g, '');
+  const session = {
+    access_token: `e30.${payload}.signature`,
+    user: { id: 'new-user' },
+  };
   authApi.getSession.mockReturnValue(new Promise(resolve => { resolveInitialSession = resolve; }));
   authApi.onAuthStateChange.mockImplementation(listener => {
     authListener = listener;
     return { data: { subscription: { unsubscribe: vi.fn() } } };
   });
   const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
-  act(() => authListener('SIGNED_IN', { user: { id: 'new-user' } }));
+  act(() => authListener('SIGNED_IN', session));
   expect(result.current.user.id).toBe('new-user');
   await act(async () => resolveInitialSession({ data: { session: null } }));
   expect(result.current.user.id).toBe('new-user');

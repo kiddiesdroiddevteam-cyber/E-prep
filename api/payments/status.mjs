@@ -4,7 +4,7 @@ import { authenticatedUser, claimPaymentAction, confirmOrder, currentMembership 
 export async function GET(request) {
   try {
     const user = await authenticatedUser(request);
-    if (!user) return json({ error: 'Sign in to check your payment.' }, 401);
+    if (!user) return json({ error: 'Log in to check your payment.' }, 401);
     const reference = new URL(request.url).searchParams.get('reference');
     if (!reference) return json({ membership: await currentMembership(user) });
     try {

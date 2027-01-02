@@ -80,15 +80,15 @@ export async function authenticatedUser(request: Request) {
 export function paymentAuthError(failure: AppSessionAuthFailure, action: "checkout" | "verify") {
   const messages = {
     checkout: {
-      missing_authorization: "Sign in before starting checkout.",
-      invalid_authorization: "We couldn't verify your sign-in. Sign in again, then retry checkout.",
-      inactive_session: "This app session is no longer active. Another sign-in may have replaced it. Sign in again here to continue checkout.",
+      missing_authorization: "Log in before starting checkout.",
+      invalid_authorization: "We couldn't verify your login. Log in again, then retry checkout.",
+      inactive_session: "This app session is no longer active. Another login may have replaced it. Log in again here to continue checkout.",
       session_check_unavailable: "We couldn't verify that this is your active app session. Please try again shortly. If this continues, contact support.",
     },
     verify: {
-      missing_authorization: "Sign in before verifying this payment.",
-      invalid_authorization: "We couldn't verify your sign-in. Sign in again, then retry payment verification.",
-      inactive_session: "This app session is no longer active. Another sign-in may have replaced it. Sign in again here to verify this payment.",
+      missing_authorization: "Log in before verifying this payment.",
+      invalid_authorization: "We couldn't verify your login. Log in again, then retry payment verification.",
+      inactive_session: "This app session is no longer active. Another login may have replaced it. Log in again here to verify this payment.",
       session_check_unavailable: "We couldn't verify that this is your active app session. Please try again shortly. If this continues, contact support.",
     },
   } satisfies Record<"checkout" | "verify", Record<AppSessionAuthFailure, string>>;

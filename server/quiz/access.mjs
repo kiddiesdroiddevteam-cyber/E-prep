@@ -2,7 +2,7 @@ export function normalizeChoice(value, maxLength = 80) {
   if (typeof value !== 'string') return null;
   const normalized = value.trim().replace(/\s+/g, ' ').toLowerCase();
   if (normalized.length < 2 || normalized.length > maxLength) return null;
-  if (!/^[\p{L}\p{N} .,'&/()-]+$/u.test(normalized)) return null;
+  if (!/^[\p{L}\p{N} .,'&/()_-]+$/u.test(normalized)) return null;
   return normalized;
 }
 

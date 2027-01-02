@@ -5,20 +5,19 @@ async function getFunctionError(error: unknown): Promise<Error> {
   if (error instanceof Error && 'context' in error) {
     const context = (error as Error & { context?: unknown }).context;
     if (context instanceof Response) {
+      if (context.status >= 500) {
+        return new Error('The payment service is temporarily unavailable. Please try again later.');
+      }
       try {
         const payload = await context.clone().json();
         const message = typeof payload?.error === 'string'
           ? payload.error
           : typeof payload?.message === 'string'
             ? payload.message
-            : context.status >= 500
-              ? 'The payment service is temporarily unavailable. Please try again later.'
-              : 'Could not complete the payment request. Please try again.';
+            : 'Could not complete the payment request. Please try again.';
         return new Error(message);
       } catch {
-        return new Error(context.status >= 500
-          ? 'The payment service is temporarily unavailable. Please try again later.'
-          : 'Could not complete the payment request. Please try again.');
+        return new Error('Could not complete the payment request. Please try again.');
       }
     }
   }

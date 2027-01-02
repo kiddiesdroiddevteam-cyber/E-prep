@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { User, Session, AuthError } from '@supabase/supabase-js';
-import { setSessionPersistence, supabase } from '@/integrations/supabase/client';
+import { clearStoredAuthSession, setSessionPersistence, supabase } from '@/integrations/supabase/client';
 import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
@@ -8,6 +8,7 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  signingOut: boolean;
   signUp: (email: string, password: string, fullName: string, category: string, destination?: '/dashboard' | '/subscription') => Promise<{ error: AuthError | null; session: Session | null }>;
   signIn: (email: string, password: string, rememberMe?: boolean) => Promise<{ error: AuthError | null }>;
   resendSignupConfirmation: (email: string, destination?: '/dashboard' | '/subscription') => Promise<{ error: AuthError | null }>;
@@ -35,6 +36,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [signingOut, setSigningOut] = useState(false);
   const navigate = useNavigate();
   const signInRequestInProgress = useRef(false);
   const signOutInProgress = useRef(false);
@@ -71,6 +73,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
       receivedAuthEvent = true;
+      // A token refresh or stale auth event can arrive while logout is in
+      // progress. Do not let it put the session back into React state.
+      if (signOutInProgress.current && event !== 'SIGNED_OUT') return;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
 
@@ -102,14 +107,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             await failClosedSignOut();
             toast.info(error.message.includes('newer app session')
               ? 'This account was signed in elsewhere. This app session has ended.'
-              : "We couldn't verify your app session, so we've signed you out. Please sign in again.");
+              : "We couldn't verify your app session, so we've signed you out. Please log in again.");
             return;
           }
           setLoading(false);
         }).catch(async () => {
           if (!active) return;
           await failClosedSignOut();
-          toast.info("We couldn't verify your app session, so we've signed you out. Please sign in again.");
+          toast.info("We couldn't verify your app session, so we've signed you out. Please log in again.");
         });
       }, 0);
     });
@@ -131,7 +136,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           await failClosedSignOut();
           toast.info(sessionError.message.includes('newer app session')
             ? 'This account was signed in elsewhere. This app session has ended.'
-            : "We couldn't verify your app session, so we've signed you out. Please sign in again.");
+            : "We couldn't verify your app session, so we've signed you out. Please log in again.");
           return;
         }
         setLoading(false);
@@ -139,7 +144,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       .catch(async () => {
         if (!active || receivedAuthEvent) return;
         await failClosedSignOut();
-        toast.error('Could not restore your session. Please sign in again.');
+        toast.error('Could not restore your session. Please log in again.');
       });
 
     return () => {
@@ -204,7 +209,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             full_name: fullName,
             category,
             onboarding_completed: false,
-            signup_choice: destination === '/subscription' ? 'paid' : 'trial',
+            signup_choice: 'trial',
           }
         }
       });
@@ -264,26 +269,52 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signOut = async () => {
     signOutInProgress.current = true;
-    const { error: releaseError } = await supabase.rpc('release_active_app_session');
-    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    setSigningOut(true);
     updateActiveSessionId(null);
     setSession(null);
     setUser(null);
     setLoading(false);
-    signOutInProgress.current = false;
 
-    if (error) {
-      toast.error('Signed out on this device, but the server could not confirm session cleanup.');
-    } else if (releaseError) {
-      toast.error('Signed out on this device, but the app session could not be cleared on the server.');
+    // Start server cleanup while the current JWT is still available, but never
+    // make local logout wait on the network. A slow RPC otherwise leaves the
+    // persisted browser session intact and it can be restored on reload.
+    const releaseRequest = supabase.rpc('release_active_app_session')
+      .then(({ error }) => error)
+      .catch(() => new Error('Could not clear the app session on the server.'));
+
+    // Show the public landing page immediately. The local auth state is already
+    // cleared above, so its navigation renders as a signed-out visitor while
+    // Supabase finishes removing its in-memory session.
+    clearStoredAuthSession();
+    navigate({ to: '/', replace: true });
+
+    let localSignOutFailed = false;
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      localSignOutFailed = Boolean(error);
+    } catch {
+      localSignOutFailed = true;
+    } finally {
+      // The auth call normally removes these entries itself. Clear both backing
+      // stores explicitly as a fallback so a failed local sign-out cannot be
+      // restored the next time the app starts.
+      clearStoredAuthSession();
+      signOutInProgress.current = false;
+      setSigningOut(false);
+    }
+
+    if (localSignOutFailed) {
+      toast.error('Signed out on this device, but local auth cleanup reported an error.');
     } else {
       toast.info('Signed out successfully');
     }
-    navigate({ to: '/' });
+    void releaseRequest.then(releaseError => {
+      if (releaseError) toast.error('Signed out on this device, but the app session could not be cleared on the server.');
+    });
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signUp, signIn, resendSignupConfirmation, sendPasswordReset, updatePassword, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, signingOut, signUp, signIn, resendSignupConfirmation, sendPasswordReset, updatePassword, signOut }}>
       {children}
     </AuthContext.Provider>
   );

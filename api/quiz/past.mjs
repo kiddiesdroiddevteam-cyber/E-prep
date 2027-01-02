@@ -6,7 +6,7 @@ import { normalizeExamId } from '../../server/payments/core.mjs';
 export async function POST(request) {
   try {
     const user = await authenticatedUser(request);
-    if (!user) return json({ error: 'Sign in to practice.' }, 401);
+    if (!user) return json({ error: 'Log in to practice.' }, 401);
     let body;
     try { body = await readJson(request); }
     catch { return json({ error: 'Invalid quiz selection.' }, 400); }

@@ -41,6 +41,10 @@ async function getQuizCatalog(): Promise<QuizCatalogItem[]> {
   return pendingCatalog;
 }
 
+export async function fetchQuizCatalog(): Promise<QuizCatalogItem[]> {
+  return getQuizCatalog();
+}
+
 export function prefetchQuizCatalog(): void {
   void getQuizCatalog().catch(() => { /* The quiz page exposes errors and retry. */ });
 }
@@ -56,5 +60,5 @@ export async function fetchTopics(): Promise<Topic[]> {
 }
 
 export async function fetchQuizData(setQuizData: (data: QuizCatalogItem[]) => void): Promise<void> {
-  setQuizData(await getQuizCatalog());
+  setQuizData(await fetchQuizCatalog());
 }

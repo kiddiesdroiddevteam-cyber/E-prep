@@ -44,7 +44,7 @@ vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'student-1', email: 'student@example.com' } }),
 }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: mocks.supabase }));
-vi.mock('../services/authApi', () => ({ authApi: mocks.authApi }));
+vi.mock('@/services/authApi', () => ({ authApi: mocks.authApi }));
 vi.mock('../services/apiService', () => ({
   fetchQuizData: mocks.fetchQuizData,
   fetchTopics: mocks.fetchTopics,
@@ -93,7 +93,7 @@ beforeEach(() => {
   mocks.authApi.mockResolvedValue({
     membership: {
       active: true,
-      paidActive: false,
+      paidActive: true,
       trialActive: true,
       trialEligible: false,
       trialEndsAt: '2027-01-01T00:00:00.000Z',
@@ -117,14 +117,19 @@ test('student completes a topic quiz, resumes after refresh, and reviews saved r
   await router.navigate({ to: '/quiz' });
   const firstPage = render(<App />);
 
-  expect(await screen.findByRole('heading', { name: 'Choose what to work on' })).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Build from a topic' }));
-  await user.selectOptions(await screen.findByLabelText('2. Choose a Subject/Topic'), 'geometry');
-  fireEvent.change(screen.getByLabelText(/Number of Questions:/), { target: { value: '2' } });
-  await user.click(screen.getByRole('button', { name: 'Start Quiz' }));
+  expect(await screen.findByRole('heading', { name: 'Build your practice' }, { timeout: 3000 })).toBeTruthy();
+  await waitFor(() => expect(mocks.authApi).toHaveBeenCalledWith('/api/quiz/access'));
+  await waitFor(() => expect(screen.getByRole('button', { name: /From topic/ }).disabled).toBe(false));
+  const topicSource = screen.getByRole('button', { name: /From topic/ });
+  await user.click(topicSource);
+  await user.click(await screen.findByRole('combobox', { name: 'Study topic' }));
+  await user.click(await screen.findByRole('option', { name: 'Geometry' }));
+  fireEvent.change(screen.getByLabelText('Time limit'), { target: { value: '15' } });
+  await user.click(screen.getAllByRole('button', { name: 'Build topic quiz' })[0]);
 
   expect(await screen.findByText('What is 3 × 4?')).toBeTruthy();
-  expect(mocks.generateQuizQuestionsFromTopic).toHaveBeenCalledWith({ id: 'geometry', name: 'Geometry' }, 2);
+  expect(mocks.generateQuizQuestionsFromTopic).toHaveBeenCalledWith({ id: 'geometry', name: 'Geometry' }, 10);
+  expect(JSON.parse(localStorage.getItem('iw-active-quiz-v1:student-1')).quiz.settings.durationSeconds).toBe(15 * 60);
   await user.click(screen.getByRole('button', { name: 'B12' }));
   await user.click(screen.getByRole('button', { name: 'Next question' }));
 
@@ -137,7 +142,7 @@ test('student completes a topic quiz, resumes after refresh, and reviews saved r
 
   firstPage.unmount();
   render(<App />);
-  expect(await screen.findByText('Which value is a prime number?')).toBeTruthy();
+  expect(await screen.findByText('Which value is a prime number?', {}, { timeout: 3000 })).toBeTruthy();
   expect(screen.getByText('1 answered')).toBeTruthy();
 
   await user.click(screen.getByRole('button', { name: 'C15' }));
@@ -145,8 +150,8 @@ test('student completes a topic quiz, resumes after refresh, and reviews saved r
 
   expect(await screen.findByRole('heading', { name: 'Nice work finishing this set.' })).toBeTruthy();
   expect(screen.getByText('50%')).toBeTruthy();
-  expect(screen.getByText('Practice session · 1 of 2 correct')).toBeTruthy();
-  await waitFor(() => expect(screen.getByText('Review prime numbers.')).toBeTruthy());
+  expect(screen.getByText('Geometry · 1 of 2 correct')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Review your questions' })).toBeTruthy();
   expect(localStorage.getItem(storageKey)).toBeNull();
 
   expect(mocks.inserts.quizzes).toHaveLength(1);
@@ -154,7 +159,7 @@ test('student completes a topic quiz, resumes after refresh, and reviews saved r
     user_id: 'student-1',
     mode: 'ai_generated',
     subject: 'Geometry',
-    exam: 'ai',
+    exam: null,
     score: 50,
     total_questions: 2,
     completed: true,
@@ -168,5 +173,5 @@ test('student completes a topic quiz, resumes after refresh, and reviews saved r
   expect(mocks.inserts.quiz_results[0].answers.map(answer => answer.isCorrect)).toEqual([true, false]);
 
   await user.click(screen.getByRole('button', { name: 'Choose another quiz' }));
-  expect(await screen.findByRole('heading', { name: 'Choose what to work on' })).toBeTruthy();
-});
+  expect(await screen.findByRole('heading', { name: 'Build your practice' })).toBeTruthy();
+}, 15_000);

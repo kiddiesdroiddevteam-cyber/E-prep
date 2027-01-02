@@ -10,8 +10,8 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['DM Sans', 'sans-serif'],
-        display: ['Kodchasan', 'DM Sans', 'sans-serif'],
+        sans: ['Roboto Flex', 'sans-serif'],
+        display: ['Roboto Flex', 'sans-serif'],
       },
       fontSize: {
         xs: '0.8125rem',
